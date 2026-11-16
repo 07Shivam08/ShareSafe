@@ -33,6 +33,9 @@ class AadhaarDetector(private val proximity: KeywordProximity = KeywordProximity
                 val digits = chain.digits(text, i, last)
                 if (digits[0] < '2') continue
                 if (DigitChains.allSameDigit(digits)) continue
+                // "UPI/226126187573/…" or "Ref 2261 2618 7573": a transaction number that passed by chance.
+                val looksLikeReference = ReferenceContext.insidePath(text, s, e) || ReferenceContext.labelledAsReference(index, text, s)
+                if (looksLikeReference && proximity.findNear(index, s, e, KEYWORDS) == null) continue
                 if (Checksums.verhoeff(digits)) {
                     out += TextMatch(s, e, SensitiveType.AADHAAR, DetectionSource.CHECKSUM, "Aadhaar number · passed Verhoeff check")
                 } else {

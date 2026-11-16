@@ -61,6 +61,13 @@ class PngAndMetricsTest {
         assertFalse(Metrics.isFound(label, listOf(MaskItem(Category.CARD, Box(0f, 0f, 80f, 20f)))))
     }
 
+    @Test fun `padded mask over a short OTP still counts as correct`() {
+        val otp = LabelItem(Category.OTP, Box(522f, 262f, 615f, 293f))
+        val padded = MaskItem(Category.OTP, Box(510f, 250f, 627f, 305f)) // label is only ~45% of this
+        assertTrue(Metrics.isCorrect(padded, listOf(otp)))
+        assertFalse(Metrics.isCorrect(MaskItem(Category.OTP, Box(700f, 250f, 800f, 300f)), listOf(otp)))
+    }
+
     @Test fun `two overlapping masks together can cover a label`() =
         assertTrue(Metrics.isFound(label, listOf(MaskItem(Category.CARD, Box(0f, 0f, 60f, 20f)), MaskItem(Category.CARD, Box(50f, 0f, 100f, 20f)))))
 

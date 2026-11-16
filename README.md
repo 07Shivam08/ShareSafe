@@ -44,10 +44,22 @@ decode (memory-capped) → OCR (ML Kit, bundled) → TextIndex (text ↔ pixel b
 ## Results (fill in with real runs)
 Generate the fake test set, push it to the phone, then Settings → Benchmark → Run → Export CSV.
 
-| Device (year, RAM) | Flavour | Time / image | Recall | Precision | Leak rate | False masks / image |
-|---|---|---|---|---|---|---|
-| … | standard | … | … | … | … | … |
-| … | airgapped | … | … | … | … | … |
+| Device (year, RAM) | Flavour | Set | Time / image | Recall | Recall without addresses | Precision | Leak rate | False masks / image |
+|---|---|---|---|---|---|---|---|---|
+| Android emulator, API 36, 4 GB (LOW tier)* | standard, address model not downloaded | tuning (84) | 0.75–2.6 s | 81.4% | 98.8% (166/168) | 100% | 18.6% | 0.00 |
+| Android emulator, API 36, 4 GB (LOW tier)* | standard, address model not downloaded | held-out (21) | 0.79–2.7 s | 82.4% | 100% (42/42) | 100% | 17.6% | 0.00 |
+| real phone, 4 GB | standard | … | … | … | … | … | … | … |
+| real phone, 6 GB | airgapped | … | … | … | … | … | … | … |
+
+\* Emulator timings swing with host load and Windows background throttling; only real phones count for speed.
+Every leak in these runs is an address (needs the one-time entity model) except two emails OCR misread
+(`tbecker@inbox.example` read with the `@` missing; one word box narrower than its text).
+Raw CSV: `tools/testset/results_emulator_4gb.csv`.
+
+Before → after tuning on the first run (PRD phase 7: "fix the worst detectors, report before and after"):
+account recall 96.7% → 100%, contact recall 90.3% → 97.2%, precision 95.8% → 100%, false masks/image 0.08 → 0.00.
+Fixes: OCR-noise-tolerant email, IFSC/IBAN with `o` read for `0`, reference numbers ("Ref", "UTR", "UPI/…/")
+no longer flagged as phones or Aadhaar. Each case is a regression test in `OcrNoiseTest` / `BenchmarkFixesTest`.
 
 Held-out images (every 5th, never looked at while tuning) are reported separately.
 
@@ -76,7 +88,8 @@ Requirements: JDK 17 (Android Studio's bundled JBR is fine), Android SDK 37. Ope
 Test set: `tools/testset/generate.ps1` renders fake screens in headless Chrome and writes labels automatically.
 ```
 powershell tools/testset/generate.ps1 -PerType 15
-adb push tools/testset/out/. /sdcard/Android/data/com.sharesafe.app/files/benchmark/
+adb push tools/testset/out/. /data/local/tmp/bench/
+adb shell "run-as com.sharesafe.app sh -c 'mkdir -p files/benchmark && cp /data/local/tmp/bench/* files/benchmark/'"
 ```
 
 ## Limits, stated honestly

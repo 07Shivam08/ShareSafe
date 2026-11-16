@@ -50,15 +50,20 @@ class BenchmarkRunner @Inject constructor(
 ) {
     private class Case(val name: String, val holdout: Boolean, val labels: List<LabelItem>, val open: suspend () -> File?)
 
+    /** Shared-storage folder (reachable from a file manager; adb-created files there may be unreadable). */
     val defaultDir: File get() = File(context.getExternalFilesDir(null), "benchmark").apply { mkdirs() }
+
+    /** Private folder; adb fills it reliably with `run-as com.sharesafe.app` (debug builds). */
+    val privateDir: File get() = File(context.filesDir, "benchmark").apply { mkdirs() }
 
     data class Progress(val done: Int, val total: Int, val current: String)
 
     data class Report(val results: List<ImageResult>, val tuning: Summary, val holdout: Summary, val all: Summary)
 
     suspend fun run(treeUri: Uri?, onProgress: (Progress) -> Unit): Report = withContext(Dispatchers.Default) {
-        val cases = if (treeUri != null) casesFromTree(treeUri) else casesFromDir(defaultDir)
-        require(cases.isNotEmpty()) { "No labelled images found (need image + .json pairs)" }
+        val cases = if (treeUri != null) casesFromTree(treeUri)
+        else (casesFromDir(privateDir) + casesFromDir(defaultDir)).distinctBy { it.name }
+        require(cases.isNotEmpty()) { "No labelled images found (need image + .json pairs that this app can read)" }
         val settings = settingsRepo.current().copy(
             // Benchmark everything the app can find; the policy toggles are a UI preference.
             enabledCategories = Category.entries.toSet(),
@@ -70,11 +75,13 @@ class BenchmarkRunner @Inject constructor(
             val file = c.open() ?: return@forEachIndexed
             try {
                 val r = pipeline.analyze(file, settings)
-                results += ImageResult(
+                val result = ImageResult(
                     name = c.name, holdout = c.holdout, labels = c.labels,
                     masks = r.detections.filter { it.masked }.flatMap { d -> MaskGeometry.paintedBoxes(d).map { MaskItem(d.category, it) } },
                     timings = r.timings,
                 )
+                results += result
+                if (BuildConfig.DEBUG) logMisses(result, r)
             } finally {
                 if (treeUri != null) file.delete()
             }
@@ -88,8 +95,28 @@ class BenchmarkRunner @Inject constructor(
         )
     }
 
+    /**
+     * Debug builds only (test sets contain fake data): explains each leak and false mask in logcat,
+     * tag "ShareSafeBench", so detectors can be tuned. Never compiled into release behaviour.
+     */
+    private fun logMisses(result: ImageResult, r: com.sharesafe.app.data.pipeline.AnalysisResult) {
+        for (l in result.labels) {
+            if (Metrics.isFound(l, result.masks)) continue
+            val ocr = r.lines.filter { (_, b) -> b.intersectionArea(l.box) > 0f }.joinToString(" / ") { "\"${it.first}\"" }
+            android.util.Log.i(TAG, "LEAK ${result.name} ${l.category} ${l.box} ocr=${ocr.ifEmpty { "<nothing read>" }}")
+        }
+        for (d in r.detections.filter { it.masked }) {
+            val boxes = MaskGeometry.paintedBoxes(d)
+            if (boxes.all { Metrics.isCorrect(MaskItem(d.category, it), result.labels) }) continue
+            android.util.Log.i(TAG, "FALSE ${result.name} ${d.type} \"${d.text}\" ${d.reasons}")
+        }
+    }
+
+    private companion object { const val TAG = "ShareSafeBench" }
+
     private fun parseLabels(json: String): Triple<String, Boolean, List<LabelItem>> {
-        val o = JSONObject(json)
+        // Labels made with Windows tools often start with a UTF-8 byte-order mark; JSONObject rejects it.
+        val o = JSONObject(json.removePrefix("﻿"))
         val items = o.optJSONArray("items")
         val labels = (0 until (items?.length() ?: 0)).mapNotNull { i ->
             val it = items!!.getJSONObject(i)

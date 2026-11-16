@@ -17,7 +17,8 @@ class IbanDetector(private val proximity: KeywordProximity = KeywordProximity())
 
     override val region: Region? = Region.EU
 
-    private val start = Regex("(?<![A-Za-z0-9])[A-Z]{2}[0-9]{2}")
+    // Check digits may be OCR look-alikes ("FRo2 …"): accepted here, fixed before mod-97.
+    private val start = Regex("(?<![A-Za-z0-9])[A-Z]{2}[0-9OoIl]{2}")
 
     override fun detect(index: TextIndex): List<TextMatch> {
         val raw = index.text
@@ -30,8 +31,10 @@ class IbanDetector(private val proximity: KeywordProximity = KeywordProximity())
             val cc = raw.substring(s, s + 2).uppercase()
             val len = Checksums.IBAN_LENGTHS[cc] ?: continue
             val e = consume(raw, s, len) ?: continue
-            val compact = raw.substring(s, e).filter { it != ' ' }
-            val compactNorm = norm.substring(s, e).filter { it != ' ' }
+            val compact = fixCheckDigits(raw.substring(s, e).filter { it != ' ' })
+            val compactNorm = fixCheckDigits(norm.substring(s, e).filter { it != ' ' })
+            // At least one real digit in the check pair, so words like "OOOO..." can't start an IBAN.
+            if (raw.substring(s + 2, s + 4).none { it in '0'..'9' }) continue
             if (Checksums.ibanMod97(compact) || Checksums.ibanMod97(compactNorm)) {
                 out += TextMatch(s, e, SensitiveType.IBAN, DetectionSource.CHECKSUM, "IBAN · passed mod-97 check")
             } else {
@@ -45,6 +48,15 @@ class IbanDetector(private val proximity: KeywordProximity = KeywordProximity())
             }
         }
         return out
+    }
+
+    /** Positions 3–4 of an IBAN are always digits; map OCR look-alikes there (o/O→0, l/I→1). */
+    private fun fixCheckDigits(iban: String): String {
+        if (iban.length < 4) return iban
+        val fixed = iban.substring(2, 4).map { c ->
+            when (c) { 'o', 'O' -> '0'; 'l', 'I' -> '1'; else -> c }
+        }.joinToString("")
+        return iban.substring(0, 2) + fixed + iban.substring(4)
     }
 
     /**

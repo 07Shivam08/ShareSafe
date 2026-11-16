@@ -56,7 +56,7 @@ class BenchmarkViewModel @Inject constructor(private val runner: BenchmarkRunner
     val ui: StateFlow<BenchmarkUi> = _ui
     private var job: Job? = null
 
-    val defaultDirPath: String get() = runner.defaultDir.absolutePath
+    val defaultDirPath: String get() = "${runner.privateDir.absolutePath}\nor ${runner.defaultDir.absolutePath}"
 
     fun run(tree: Uri?) {
         if (job?.isActive == true) return
@@ -96,7 +96,7 @@ fun BenchmarkScreen(vm: BenchmarkViewModel, onBack: () -> Unit) {
             item {
                 Text(
                     "Runs every labelled image (image + .json) through the full pipeline on this phone and reports recall, " +
-                        "precision, leak rate and time per stage. Default folder:\n${vm.defaultDirPath}",
+                        "precision, leak rate and time per stage. Default folders:\n${vm.defaultDirPath}",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }

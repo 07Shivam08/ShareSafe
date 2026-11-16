@@ -1,4 +1,4 @@
-﻿package com.sharesafe.app
+package com.sharesafe.app
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory

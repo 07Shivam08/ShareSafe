@@ -1,7 +1,10 @@
 ﻿# Generates the fake labelled test set (PRD section 8) with headless Chrome.
 #   .\tools\testset\generate.ps1 -PerType 15
 # Output: tools/testset/out/<type>_<seed>.png + .json  (about 20% marked "holdout": true)
-# Push to the phone:  adb push tools/testset/out/. /sdcard/Android/data/com.sharesafe.app/files/benchmark/
+# Copy to the phone (debug build), then Settings -> Benchmark -> Run default folder:
+#   adb push tools/testset/out/. /data/local/tmp/bench/
+#   adb shell "run-as com.sharesafe.app sh -c 'mkdir -p files/benchmark && cp /data/local/tmp/bench/* files/benchmark/'"
+# (Pushing straight into /sdcard/Android/data/... creates shell-owned files the app can't read.)
 param(
     [int]$PerType = 15,
     [string]$Chrome = "C:\Program Files\Google\Chrome\Application\chrome.exe"
@@ -28,7 +31,9 @@ foreach ($t in $types) {
         $labels = [System.Net.WebUtility]::HtmlDecode($Matches[1]) | ConvertFrom-Json
         $holdout = ($s % 5 -eq 0)   # every 5th image: don't look at these while tuning
         $obj = [ordered]@{ image = "$name.png"; holdout = $holdout; items = $labels.items }
-        $obj | ConvertTo-Json -Depth 5 -Compress | Set-Content -Encoding utf8 (Join-Path $out "$name.json")
+        # UTF-8 WITHOUT a byte-order mark (Windows PowerShell's "utf8" adds one, which JSON parsers reject).
+        $json = $obj | ConvertTo-Json -Depth 5 -Compress
+        [IO.File]::WriteAllText((Join-Path $out "$name.json"), $json, (New-Object System.Text.UTF8Encoding $false))
         Write-Host "$name  ($($labels.items.Count) labels)"
     }
 }

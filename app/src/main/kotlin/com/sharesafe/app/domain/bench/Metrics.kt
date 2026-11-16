@@ -69,7 +69,14 @@ object Metrics {
 
     fun isFound(label: LabelItem, masks: List<MaskItem>) = coverage(label.box, masks.map { it.box }) >= FOUND_COVERAGE
 
-    fun isCorrect(mask: MaskItem, labels: List<LabelItem>) = coverage(mask.box, labels.map { it.box }) >= CORRECT_MASK_OVERLAP
+    /**
+     * A mask is correct when most of it lies on labelled items, OR when it hides most of one labelled
+     * item. The second rule matters for short items (a 4-digit OTP): the safety padding makes the
+     * mask much bigger than the digits, yet it is clearly hiding something real.
+     */
+    fun isCorrect(mask: MaskItem, labels: List<LabelItem>) =
+        coverage(mask.box, labels.map { it.box }) >= CORRECT_MASK_OVERLAP ||
+            labels.any { coverage(it.box, listOf(mask.box)) >= CORRECT_MASK_OVERLAP }
 
     fun summarize(results: List<ImageResult>): Summary {
         var labels = 0; var leaked = 0; var masks = 0; var falseMasks = 0

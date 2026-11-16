@@ -23,7 +23,7 @@ object DetectorRegistry {
         // India
         AadhaarDetector(proximity),
         PanDetector(),
-        IfscDetector(),
+        IfscDetector(proximity),
         UpiIdDetector(),
     )
 

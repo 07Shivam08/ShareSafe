@@ -36,6 +36,8 @@ data class AnalysisResult(
     val info: ImageInfo,
     val detections: List<Detection>,
     val timings: StageTimings,
+    /** OCR lines (text + box). Used only by the debug benchmark log to explain misses. */
+    val lines: List<Pair<String, com.sharesafe.app.domain.model.Box>> = emptyList(),
 )
 
 enum class Stage(val label: String) {
@@ -148,6 +150,7 @@ class RedactionPipeline @Inject constructor(
                 decodeMs = decodeMs, ocrMs = ocrMs, entityMs = entityMs, detectorsMs = detectorsMs,
                 visualMs = visualMs, totalMs = SystemClock.elapsedRealtime() - t0,
             ),
+            lines = index.lines.map { it.text to it.bounds },
         )
     }
 

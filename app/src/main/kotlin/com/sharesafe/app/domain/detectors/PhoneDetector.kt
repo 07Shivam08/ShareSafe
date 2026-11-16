@@ -42,6 +42,9 @@ class PhoneDetector(private val proximity: KeywordProximity = KeywordProximity()
             val e = m.range.last + 1
             if (!plausible(text, s, e)) continue
             if (m.value.startsWith("0") && m.value.count { it in '0'..'9' } < 10) continue
+            // "Ref 9876543210", "UTR 7012345678": a reference label right before the number wins,
+            // unless a phone label is also nearby.
+            if (ReferenceContext.labelledAsReference(index, text, s) && proximity.findNear(index, s, e, KEYWORDS) == null) continue
             out += TextMatch(s, e, SensitiveType.PHONE, DetectionSource.FORMAT, "Phone number format", Confidence.MEDIUM)
         }
         // Label-gated fallback for national formats the patterns above don't know.
