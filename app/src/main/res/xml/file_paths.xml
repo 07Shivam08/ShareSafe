@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only masked outputs and saved history copies are ever exposed. Originals (cache/in) are not. -->
+<paths>
+    <cache-path name="out" path="out/" />
+    <files-path name="history" path="history/" />
+</paths>

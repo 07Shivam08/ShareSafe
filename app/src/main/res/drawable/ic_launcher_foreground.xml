@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shield with a solid redaction bar: "share it, safely". Vector = a few hundred bytes, no PNGs. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,28 L76,36 L76,52 C76,66 66.5,76.5 54,80 C41.5,76.5 32,66 32,52 L32,36 Z" />
+    <path
+        android:fillColor="#FF0F5C4D"
+        android:pathData="M41,48 L67,48 L67,57 L41,57 Z" />
+    <path
+        android:fillColor="#FF0F5C4D"
+        android:pathData="M41,61 L58,61 L58,65 L41,65 Z" />
+</vector>
