@@ -4,6 +4,19 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import com.sharesafe.app.ui.components.CategoryDot
+import com.sharesafe.app.ui.components.NoticeBanner
+import com.sharesafe.app.ui.components.RowDivider
+import com.sharesafe.app.ui.components.SectionCard
+import com.sharesafe.app.ui.theme.Spacing
+import com.sharesafe.app.ui.theme.color
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,8 +25,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -89,36 +100,54 @@ fun BenchmarkScreen(vm: BenchmarkViewModel, onBack: () -> Unit) {
         },
     ) { padding ->
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(start = Spacing.Gutter, end = Spacing.Gutter, top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding() + 24.dp),
+            verticalArrangement = Arrangement.spacedBy(Spacing.Section),
             modifier = Modifier.fillMaxSize(),
         ) {
             item {
-                Text(
-                    "Runs every labelled image (image + .json) through the full pipeline on this phone and reports recall, " +
-                        "precision, leak rate and time per stage. Default folders:\n${vm.defaultDirPath}",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                Column {
+                    Text(
+                        "Runs every labelled image (image + .json) through the full pipeline on this phone and reports " +
+                            "recall, precision, leak rate and time per stage.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        "Default folders",
+                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                    )
+                    // File paths look like code, so they can't be mistaken for the sentence above.
+                    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            vm.defaultDirPath,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        )
+                    }
+                }
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = { vm.run(null) }, enabled = !ui.running) { Text("Run default folder") }
-                    OutlinedButton(onClick = { folder.launch(null) }, enabled = !ui.running) { Text("Choose folder") }
+                    Button(onClick = { vm.run(null) }, enabled = !ui.running, modifier = Modifier.weight(1f).height(48.dp)) { Text("Run default") }
+                    OutlinedButton(onClick = { folder.launch(null) }, enabled = !ui.running, modifier = Modifier.weight(1f).height(48.dp)) { Text("Choose folder") }
                 }
             }
             ui.progress?.takeIf { ui.running }?.let { p ->
                 item {
                     Column {
                         LinearProgressIndicator(progress = { if (p.total == 0) 0f else p.done.toFloat() / p.total }, modifier = Modifier.fillMaxWidth())
-                        Text("${p.done} / ${p.total}  ${p.current}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+                        Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                            Text(p.current, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.weight(1f))
+                            Text("${p.done} / ${p.total}", style = MaterialTheme.typography.labelMedium.merge(MonoNumbers))
+                        }
                     }
                 }
             }
-            ui.message?.let { item { Text(it, color = MaterialTheme.colorScheme.primary) } }
+            ui.message?.let { item { NoticeBanner(it) } }
             ui.report?.let { r ->
                 item { SummaryCard("Tuning set (${r.tuning.images} images)", r.tuning) }
                 item { SummaryCard("Held-out set (${r.holdout.images} images)", r.holdout) }
-                item { Button(onClick = vm::export, modifier = Modifier.fillMaxWidth()) { Text("Export CSV to Downloads") } }
+                item { Button(onClick = vm::export, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Export CSV to Downloads") } }
             }
         }
     }
@@ -127,30 +156,53 @@ fun BenchmarkScreen(vm: BenchmarkViewModel, onBack: () -> Unit) {
 @Composable
 private fun SummaryCard(title: String, s: Summary) {
     fun pct(d: Double) = if (d.isNaN()) "–" else String.format(Locale.US, "%.1f%%", d * 100)
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Column(Modifier.padding(20.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            if (s.images == 0) { Text("No images"); return@Column }
-            val rows = listOf(
-                "Leak rate" to pct(s.leakRate),
-                "Recall" to pct(s.recall),
-                "Precision" to pct(s.precision),
-                "False masks / image" to (if (s.falseMasksPerImage.isNaN()) "–" else String.format(Locale.US, "%.2f", s.falseMasksPerImage)),
-                "Time / image" to "${s.avgTimings.totalMs} ms (OCR ${s.avgTimings.ocrMs}, entities ${s.avgTimings.entityMs}, rules ${s.avgTimings.detectorsMs}, faces/QR ${s.avgTimings.visualMs})",
-            )
-            rows.forEach { (k, v) ->
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                    Text(k, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    Text(v, style = MaterialTheme.typography.bodyMedium.merge(MonoNumbers))
+    SectionCard(title) {
+        if (s.images == 0) { Text("No images", style = MaterialTheme.typography.bodyMedium); return@SectionCard }
+        val t = s.avgTimings
+        val rows = listOf(
+            "Leak rate" to pct(s.leakRate),
+            "Recall" to pct(s.recall),
+            "Precision" to pct(s.precision),
+            "False masks / image" to (if (s.falseMasksPerImage.isNaN()) "–" else String.format(Locale.US, "%.2f", s.falseMasksPerImage)),
+            "Time / image" to "${t.totalMs} ms",
+        )
+        rows.forEach { (k, v) -> MetricRow(k, v) }
+        Text(
+            "OCR ${t.ocrMs} ms · entities ${t.entityMs} ms · rules ${t.detectorsMs} ms · faces/QR ${t.visualMs} ms",
+            style = MaterialTheme.typography.bodySmall.merge(MonoNumbers), color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+
+        // Small table: category | recall | precision, numbers right-aligned in fixed columns.
+        Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp)) {
+            Text("Category", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+            Text("Recall", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.End, modifier = Modifier.width(96.dp))
+            Text("Precision", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.End, modifier = Modifier.width(96.dp))
+        }
+        RowDivider()
+        s.perCategory.forEach { c ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                CategoryDot(c.category.color(), size = 8)
+                Spacer(Modifier.width(8.dp))
+                Text(c.category.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                Column(Modifier.width(96.dp), horizontalAlignment = Alignment.End) {
+                    Text(pct(c.recall), style = MaterialTheme.typography.bodyMedium.merge(MonoNumbers))
+                    Text("${c.found}/${c.labels}", style = MaterialTheme.typography.bodySmall.merge(MonoNumbers), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Column(Modifier.width(96.dp), horizontalAlignment = Alignment.End) {
+                    Text(pct(c.precision), style = MaterialTheme.typography.bodyMedium.merge(MonoNumbers))
+                    Text("${c.correctMasks}/${c.masks}", style = MaterialTheme.typography.bodySmall.merge(MonoNumbers), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Text("Per category", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp))
-            s.perCategory.forEach { c ->
-                Text(
-                    "${c.category.label}: recall ${pct(c.recall)} (${c.found}/${c.labels}) · precision ${pct(c.precision)} (${c.correctMasks}/${c.masks})",
-                    style = MaterialTheme.typography.bodySmall.merge(MonoNumbers), modifier = Modifier.padding(top = 2.dp),
-                )
-            }
         }
+        Spacer(Modifier.height(10.dp))
+    }
+}
+
+@Composable
+private fun MetricRow(name: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Text(value, style = MaterialTheme.typography.titleSmall.merge(MonoNumbers))
     }
 }

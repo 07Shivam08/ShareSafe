@@ -71,6 +71,12 @@ import com.sharesafe.app.domain.model.Confidence
 import com.sharesafe.app.domain.model.Detection
 import com.sharesafe.app.domain.model.SensitiveType
 import com.sharesafe.app.ui.components.AppIcons
+import com.sharesafe.app.ui.components.BulletText
+import com.sharesafe.app.ui.components.CategoryDot
+import com.sharesafe.app.ui.components.NoticeBanner
+import com.sharesafe.app.ui.components.StatusPill
+import com.sharesafe.app.ui.theme.MonoNumbers
+import com.sharesafe.app.ui.theme.Spacing
 import com.sharesafe.app.ui.theme.color
 import kotlinx.coroutines.launch
 
@@ -161,11 +167,9 @@ fun ReviewScreen(
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             if (state.entityModelMissing) {
-                Text(
+                NoticeBanner(
                     "Address detection is getting ready. Card, account, ID, OTP, phone and email checks already work.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(horizontal = Spacing.Gutter, vertical = 4.dp),
                 )
             }
             CategoryChips(state.items.flatMap { it.detections }, vm::setCategory)
@@ -216,7 +220,15 @@ private fun ReviewPage(
     val bitmap by produceState<ImageBitmap?>(null, item.key, item.source, item.info) {
         value = vm.preview(item)?.asImageBitmap()
     }
-    Box(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .padding(horizontal = Spacing.Gutter, vertical = 8.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
         val info = item.info
         if (info != null) {
             RedactionCanvas(
@@ -229,7 +241,7 @@ private fun ReviewPage(
                 onLongPress = onLongPress,
                 onDraw = { vm.addManual(item.key, it) },
                 onZoomChanged = onZoomChanged,
-                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)),
+                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)),
             )
         }
         AnimatedVisibility(
@@ -272,7 +284,7 @@ private fun CategoryChips(all: List<Detection>, onSet: (Category, Boolean) -> Un
     val groups = all.groupBy { it.category }.toSortedMap(compareBy { it.ordinal })
     if (groups.isEmpty()) return
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.Gutter, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         groups.forEach { (cat, ds) ->
@@ -281,9 +293,7 @@ private fun CategoryChips(all: List<Detection>, onSet: (Category, Boolean) -> Un
                 selected = allMasked,
                 onClick = { onSet(cat, !allMasked) },
                 label = { Text("${cat.label} · ${ds.size}") },
-                leadingIcon = {
-                    Box(Modifier.size(10.dp).clip(CircleShape).background(cat.color()))
-                },
+                leadingIcon = { CategoryDot(cat.color()) },
                 trailingIcon = {
                     Icon(if (allMasked) AppIcons.VisibilityOff else AppIcons.Visibility, null, Modifier.size(16.dp))
                 },
@@ -304,7 +314,7 @@ private fun ReviewBottomBar(
     onSave: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
-        Column(Modifier.navigationBarsPadding().padding(16.dp)) {
+        Column(Modifier.navigationBarsPadding().padding(horizontal = Spacing.Gutter, vertical = 16.dp)) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 SegmentedButton(
                     selected = !drawMode, onClick = { onDrawMode(false) },
@@ -349,13 +359,14 @@ private fun ReviewBottomBar(
 private fun DetailsSheet(d: Detection, showText: Boolean, onToggle: () -> Unit, onRemove: (() -> Unit)?) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(14.dp).clip(CircleShape).background(d.category.color()))
+            CategoryDot(d.category.color(), size = 14)
             Spacer(Modifier.width(10.dp))
-            Text(d.type.label, style = MaterialTheme.typography.titleLarge)
+            Text(d.type.label, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            StatusPill(if (d.masked) "Hidden" else "Visible", positive = d.masked)
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
         Text("Why it was found", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        d.reasons.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp)) }
+        d.reasons.forEach { BulletText(it, Modifier.padding(top = 4.dp)) }
         if (d.confidence == Confidence.UNCERTAIN) {
             Text(
                 "Uncertain: hidden to be safe. Tap below to show it if it isn't sensitive.",
@@ -364,9 +375,9 @@ private fun DetailsSheet(d: Detection, showText: Boolean, onToggle: () -> Unit, 
             )
         }
         if (showText && d.text != null) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
             Text("Detected text (only on this screen)", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            Text(peek(d.text), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+            Text(peek(d.text), style = MaterialTheme.typography.bodyMedium.merge(MonoNumbers), modifier = Modifier.padding(top = 4.dp))
         }
         Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

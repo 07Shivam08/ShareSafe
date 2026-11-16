@@ -58,15 +58,39 @@ private val Dark = darkColorScheme(
     surfaceContainerHighest = Color(0xFF2F3634),
 )
 
+/**
+ * One type scale for the whole app. Each text role has its own size/weight so roles never blend:
+ *  - headline*: screen hero text          - titleMedium: section titles (shown in primary colour)
+ *  - titleSmall: item titles in a list     - bodyMedium: normal sentences
+ *  - bodySmall: hints under an item title  - label*: buttons, chips, status pills
+ * Material's default body letter-spacing (0.25–0.5 sp) looks loose on small phones; tightened here.
+ */
 private val AppTypography = Typography().run {
     copy(
         displaySmall = displaySmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp),
-        headlineMedium = headlineMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.25).sp),
-        headlineSmall = headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+        headlineMedium = headlineMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.25).sp, lineHeight = 34.sp),
+        headlineSmall = headlineSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.15).sp),
         titleLarge = titleLarge.copy(fontWeight = FontWeight.SemiBold),
-        titleMedium = titleMedium.copy(fontWeight = FontWeight.SemiBold),
-        labelLarge = labelLarge.copy(fontWeight = FontWeight.SemiBold),
+        titleMedium = titleMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
+        titleSmall = titleSmall.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
+        bodyLarge = bodyLarge.copy(letterSpacing = 0.1.sp),
+        bodyMedium = bodyMedium.copy(letterSpacing = 0.1.sp, lineHeight = 20.sp),
+        bodySmall = bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.1.sp),
+        labelLarge = labelLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.1.sp),
+        labelMedium = labelMedium.copy(fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp),
     )
+}
+
+/** One spacing scale: every screen edge and every card uses these, so left edges line up. */
+object Spacing {
+    /** Distance from the screen edge to cards/content. */
+    val Gutter = 16.dp
+    /** Inner padding of every card. */
+    val Card = 20.dp
+    /** Gap between cards / sections. */
+    val Section = 16.dp
+    /** Width reserved for a leading colour dot in a list row (dot + gap). */
+    val DotLead = 22.dp
 }
 
 private val AppShapes = Shapes(

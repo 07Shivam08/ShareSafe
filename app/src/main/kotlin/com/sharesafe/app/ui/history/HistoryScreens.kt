@@ -2,6 +2,14 @@ package com.sharesafe.app.ui.history
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.Surface
+import com.sharesafe.app.ui.components.CategoryDot
+import com.sharesafe.app.ui.theme.Spacing
+import com.sharesafe.app.ui.theme.color
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +48,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sharesafe.app.data.history.HistoryEntity
@@ -84,8 +93,8 @@ fun HistoryScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit) 
             return@Scaffold
         }
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(120.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 16.dp),
+            columns = GridCells.Adaptive(100.dp),
+            contentPadding = PaddingValues(start = Spacing.Gutter, end = Spacing.Gutter, top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding() + 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -94,12 +103,25 @@ fun HistoryScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit) 
                     value = withContext(Dispatchers.IO) { loader(e.maskedImagePath)?.asImageBitmap() }
                 }
                 Column(Modifier.clickable { onOpen(e.id) }) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(0.62f).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                    Box(
+                        Modifier.fillMaxWidth().aspectRatio(0.62f).clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)),
+                    ) {
                         thumb?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                     }
+                    // Two lines with two roles: what happened (label), when (smaller, muted).
+                    val total = HistoryRepository.decodeCounts(e.counts).values.sum()
                     Text(
-                        DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(e.createdAt)),
-                        style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 6.dp, start = 4.dp),
+                        if (total == 0) "Nothing hidden" else "$total hidden",
+                        style = MaterialTheme.typography.labelMedium, maxLines = 1,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                    Text(
+                        DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(e.createdAt)).substringBeforeLast(',') +
+                            " · " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(e.createdAt)),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -107,7 +129,7 @@ fun HistoryScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit) 
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun HistoryDetailScreen(vm: AppViewModel, id: Long, onBack: () -> Unit) {
     val entries by vm.history.collectAsStateWithLifecycle()
@@ -126,23 +148,35 @@ fun HistoryDetailScreen(vm: AppViewModel, id: Long, onBack: () -> Unit) {
             )
         },
     ) { padding ->
-        Column(Modifier.padding(padding).padding(16.dp).fillMaxSize()) {
+        Column(Modifier.padding(padding).padding(horizontal = Spacing.Gutter, vertical = 8.dp).fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 image?.let { Image(it, "Masked image", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp))) }
             }
             Spacer(Modifier.height(12.dp))
-            Text(
-                if (counts.isEmpty()) "Nothing was hidden" else counts.entries.joinToString(" · ") { "${it.value} ${it.key.label.lowercase()}" },
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            if (counts.isEmpty()) {
+                Text("Nothing was hidden", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                // One pill per category, with the same colour dot as on the review screen.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    counts.entries.forEach { (cat, n) ->
+                        Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(50)) {
+                            Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                CategoryDot(cat.color(), size = 8)
+                                Spacer(Modifier.width(6.dp))
+                                Text("$n ${cat.label.lowercase()}", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                }
+            }
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = { vm.deleteHistory(entry); onBack() }) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.navigationBarsPadding()) {
+                OutlinedButton(onClick = { vm.deleteHistory(entry); onBack() }, modifier = Modifier.height(48.dp)) {
                     Icon(AppIcons.Delete, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Delete")
                 }
                 Button(
                     onClick = { context.startActivity(ShareHelper.shareIntent(context, listOf(File(entry.maskedImagePath)))) },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).height(48.dp),
                 ) {
                     Icon(AppIcons.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Share again")
                 }
