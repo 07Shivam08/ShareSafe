@@ -35,16 +35,28 @@ object ShareHelper {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
-    /** Pulls image URIs out of an incoming ACTION_SEND / ACTION_SEND_MULTIPLE intent. */
-    fun incomingUris(intent: Intent?): List<Uri> {
+    /**
+     * Pulls image URIs out of an incoming ACTION_SEND / ACTION_SEND_MULTIPLE intent.
+     * Any app can send us anything: a String instead of a Uri (ClassCastException on Android ≤ 12),
+     * a malformed parcel (BadParcelableException), or a link to ShareSafe's *own* private files.
+     * Each source is read defensively so a bad share just shows nothing instead of crashing.
+     */
+    fun incomingUris(intent: Intent?, ownAuthority: String? = null, allowOwn: Boolean = false): List<Uri> {
         intent ?: return emptyList()
         val out = LinkedHashSet<Uri>()
         when (intent.action) {
-            Intent.ACTION_SEND -> intent.streamExtra()?.let { out += it }
-            Intent.ACTION_SEND_MULTIPLE -> out += intent.streamListExtra()
+            Intent.ACTION_SEND -> runCatching { intent.streamExtra() }.getOrNull()?.let { out += it }
+            Intent.ACTION_SEND_MULTIPLE -> runCatching { intent.streamListExtra().filterIsInstance<Uri>() }.getOrNull()?.let { out += it }
         }
-        intent.clipData?.let { clip -> for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let { out += it } }
-        return out.toList()
+        runCatching {
+            intent.clipData?.let { clip -> for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let { out += it } }
+        }
+        return out.filter { uri ->
+            val scheme = uri.scheme?.lowercase()
+            (scheme == "content" || scheme == "file") &&
+                // Another app must not be able to make us open (and then re-share) our own history files.
+                (allowOwn || ownAuthority == null || uri.authority != ownAuthority)
+        }
     }
 
     @Suppress("DEPRECATION")

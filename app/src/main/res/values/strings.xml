@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">ShareSafe</string>
     <string name="share_target_label">Redact with ShareSafe</string>
+    <string name="share_nothing_to_open">ShareSafe couldn\'t open what was shared</string>
 </resources>

@@ -45,6 +45,7 @@ import com.sharesafe.app.ui.components.ListRow
 import com.sharesafe.app.ui.components.RowDivider
 import com.sharesafe.app.ui.components.SectionCard
 import com.sharesafe.app.ui.components.StatusPill
+import com.sharesafe.app.ui.components.rememberWindowInfo
 import com.sharesafe.app.ui.theme.Spacing
 import com.sharesafe.app.ui.theme.color
 import java.util.Locale
@@ -64,9 +65,10 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onBenchmark: () -> Unit
             )
         },
     ) { padding ->
+        val gutter = rememberWindowInfo().gutter
         LazyColumn(
             contentPadding = PaddingValues(
-                start = Spacing.Gutter, end = Spacing.Gutter,
+                start = gutter, end = gutter,
                 top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding() + 24.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(Spacing.Section),

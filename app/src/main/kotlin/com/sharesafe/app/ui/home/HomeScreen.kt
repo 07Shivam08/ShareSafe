@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -64,6 +65,7 @@ import com.sharesafe.app.domain.perf.DeviceTier
 import com.sharesafe.app.ui.AppViewModel
 import com.sharesafe.app.ui.components.AppIcons
 import com.sharesafe.app.ui.components.SectionCard
+import com.sharesafe.app.ui.components.rememberWindowInfo
 import com.sharesafe.app.ui.theme.Spacing
 import com.sharesafe.app.ui.components.rememberThumbnailLoader
 import kotlinx.coroutines.Dispatchers
@@ -102,9 +104,10 @@ fun HomeScreen(
             )
         },
     ) { padding ->
+        val gutter = rememberWindowInfo().gutter
         LazyColumn(
             contentPadding = PaddingValues(
-                start = Spacing.Gutter, end = Spacing.Gutter,
+                start = gutter, end = gutter,
                 top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding() + 24.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(Spacing.Section),
@@ -148,7 +151,7 @@ private fun Hero(onPick: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium, color = c.onPrimaryContainer.copy(alpha = 0.8f),
             )
             Spacer(Modifier.height(20.dp))
-            Button(onClick = onPick, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            Button(onClick = onPick, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                 Icon(AppIcons.Photo, null, Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Choose screenshots")

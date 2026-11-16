@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -149,13 +150,19 @@ fun StatusPill(text: String, positive: Boolean = false) {
 
 /** A message from the app (info, not an action), visually separate from the content around it. */
 @Composable
-fun NoticeBanner(text: String, modifier: Modifier = Modifier, icon: ImageVector = AppIcons.Info) {
+fun NoticeBanner(text: String, modifier: Modifier = Modifier, icon: ImageVector = AppIcons.Info, onClose: (() -> Unit)? = null) {
     val c = MaterialTheme.colorScheme
     Surface(color = c.secondaryContainer, contentColor = c.onSecondaryContainer, shape = MaterialTheme.shapes.small, modifier = modifier.fillMaxWidth()) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.Top) {
+        Row(
+            Modifier.padding(start = 12.dp, end = if (onClose != null) 0.dp else 12.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = if (onClose != null) Alignment.CenterVertically else Alignment.Top,
+        ) {
             Icon(icon, null, Modifier.padding(top = 1.dp).size(16.dp))
             Spacer(Modifier.width(10.dp))
-            Text(text, style = MaterialTheme.typography.bodySmall)
+            Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+            if (onClose != null) {
+                IconButton(onClick = onClose, modifier = Modifier.size(40.dp)) { Icon(AppIcons.Close, "Close notice", Modifier.size(18.dp)) }
+            }
         }
     }
 }

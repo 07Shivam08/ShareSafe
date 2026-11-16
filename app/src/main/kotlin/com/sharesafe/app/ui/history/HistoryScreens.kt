@@ -5,9 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.Surface
 import com.sharesafe.app.ui.components.CategoryDot
+import com.sharesafe.app.ui.components.rememberWindowInfo
+import androidx.compose.foundation.layout.fillMaxHeight
 import com.sharesafe.app.ui.theme.Spacing
 import com.sharesafe.app.ui.theme.color
 import androidx.compose.foundation.clickable
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -117,11 +119,14 @@ fun HistoryScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit) 
                         style = MaterialTheme.typography.labelMedium, maxLines = 1,
                         modifier = Modifier.padding(top = 6.dp),
                     )
+                    // Date and time on their own lines: never cut off on narrow tiles or with large fonts.
                     Text(
-                        DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(e.createdAt)).substringBeforeLast(',') +
-                            " · " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(e.createdAt)),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(e.createdAt)).substringBeforeLast(','),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(e.createdAt)),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -143,16 +148,27 @@ fun HistoryDetailScreen(vm: AppViewModel, id: Long, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(entry.createdAt))) },
+                title = {
+                    Column {
+                        Text("Masked copy", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(entry.createdAt)),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(AppIcons.Back, "Back") } },
             )
         },
     ) { padding ->
-        Column(Modifier.padding(padding).padding(horizontal = Spacing.Gutter, vertical = 8.dp).fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val window = rememberWindowInfo()
+        val picture: @Composable (Modifier) -> Unit = { m ->
+            Box(m, contentAlignment = Alignment.Center) {
                 image?.let { Image(it, "Masked image", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp))) }
             }
-            Spacer(Modifier.height(12.dp))
+        }
+        val summary: @Composable () -> Unit = {
             if (counts.isEmpty()) {
                 Text("Nothing was hidden", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
@@ -169,17 +185,37 @@ fun HistoryDetailScreen(vm: AppViewModel, id: Long, onBack: () -> Unit) {
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.navigationBarsPadding()) {
-                OutlinedButton(onClick = { vm.deleteHistory(entry); onBack() }, modifier = Modifier.height(48.dp)) {
+        }
+        val actions: @Composable () -> Unit = {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { vm.deleteHistory(entry); onBack() }, modifier = Modifier.heightIn(min = 48.dp)) {
                     Icon(AppIcons.Delete, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Delete")
                 }
                 Button(
                     onClick = { context.startActivity(ShareHelper.shareIntent(context, listOf(File(entry.maskedImagePath)))) },
-                    modifier = Modifier.weight(1f).height(48.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 ) {
                     Icon(AppIcons.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Share again")
                 }
+            }
+        }
+        if (window.twoPane) {
+            // Landscape / wide tablet: image on the left at full height, details and buttons on the right.
+            Row(Modifier.padding(padding).padding(horizontal = Spacing.Gutter, vertical = 8.dp).fillMaxSize()) {
+                picture(Modifier.weight(1f).fillMaxHeight())
+                Spacer(Modifier.width(Spacing.Section))
+                Column(Modifier.width(320.dp).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
+                    summary()
+                    actions()
+                }
+            }
+        } else {
+            Column(Modifier.padding(padding).padding(horizontal = window.gutter, vertical = 8.dp).fillMaxSize()) {
+                picture(Modifier.weight(1f).fillMaxWidth())
+                Spacer(Modifier.height(12.dp))
+                summary()
+                Spacer(Modifier.height(12.dp))
+                actions()
             }
         }
     }

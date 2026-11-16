@@ -1,6 +1,7 @@
 package com.sharesafe.app
 
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -19,8 +20,10 @@ class ShareReceiverActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        val uris = ShareHelper.incomingUris(intent)
+        // Debug builds accept our own FileProvider links so the adb test harness can inject images.
+        val uris = ShareHelper.incomingUris(intent, ownAuthority = "$packageName.fileprovider", allowOwn = BuildConfig.DEBUG)
         if (uris.isEmpty()) {
+            Toast.makeText(this, R.string.share_nothing_to_open, Toast.LENGTH_SHORT).show()
             finish()
             return
         }

@@ -15,6 +15,7 @@ import com.sharesafe.app.ui.components.CategoryDot
 import com.sharesafe.app.ui.components.NoticeBanner
 import com.sharesafe.app.ui.components.RowDivider
 import com.sharesafe.app.ui.components.SectionCard
+import com.sharesafe.app.ui.components.rememberWindowInfo
 import com.sharesafe.app.ui.theme.Spacing
 import com.sharesafe.app.ui.theme.color
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
@@ -99,8 +101,9 @@ fun BenchmarkScreen(vm: BenchmarkViewModel, onBack: () -> Unit) {
             TopAppBar(title = { Text("Benchmark") }, navigationIcon = { IconButton(onClick = onBack) { Icon(AppIcons.Back, "Back") } })
         },
     ) { padding ->
+        val gutter = rememberWindowInfo().gutter
         LazyColumn(
-            contentPadding = PaddingValues(start = Spacing.Gutter, end = Spacing.Gutter, top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding() + 24.dp),
+            contentPadding = PaddingValues(start = gutter, end = gutter, top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding() + 24.dp),
             verticalArrangement = Arrangement.spacedBy(Spacing.Section),
             modifier = Modifier.fillMaxSize(),
         ) {
@@ -128,8 +131,8 @@ fun BenchmarkScreen(vm: BenchmarkViewModel, onBack: () -> Unit) {
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = { vm.run(null) }, enabled = !ui.running, modifier = Modifier.weight(1f).height(48.dp)) { Text("Run default") }
-                    OutlinedButton(onClick = { folder.launch(null) }, enabled = !ui.running, modifier = Modifier.weight(1f).height(48.dp)) { Text("Choose folder") }
+                    Button(onClick = { vm.run(null) }, enabled = !ui.running, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Run default") }
+                    OutlinedButton(onClick = { folder.launch(null) }, enabled = !ui.running, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Choose folder") }
                 }
             }
             ui.progress?.takeIf { ui.running }?.let { p ->
@@ -147,7 +150,7 @@ fun BenchmarkScreen(vm: BenchmarkViewModel, onBack: () -> Unit) {
             ui.report?.let { r ->
                 item { SummaryCard("Tuning set (${r.tuning.images} images)", r.tuning) }
                 item { SummaryCard("Held-out set (${r.holdout.images} images)", r.holdout) }
-                item { Button(onClick = vm::export, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Export CSV to Downloads") } }
+                item { Button(onClick = vm::export, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Export CSV to Downloads") } }
             }
         }
     }

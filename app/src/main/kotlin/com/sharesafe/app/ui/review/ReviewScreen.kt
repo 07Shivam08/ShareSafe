@@ -75,6 +75,21 @@ import com.sharesafe.app.ui.components.BulletText
 import com.sharesafe.app.ui.components.CategoryDot
 import com.sharesafe.app.ui.components.NoticeBanner
 import com.sharesafe.app.ui.components.StatusPill
+import com.sharesafe.app.ui.components.WindowInfo
+import com.sharesafe.app.ui.components.rememberWindowInfo
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.material3.FilledTonalIconToggleButton
 import com.sharesafe.app.ui.theme.MonoNumbers
 import com.sharesafe.app.ui.theme.Spacing
 import com.sharesafe.app.ui.theme.color
@@ -115,11 +130,59 @@ fun ReviewScreen(
         }
     }
 
-    val current = state.items.getOrNull(pager.currentPage)
     val totalMasked = state.items.sumOf { it.maskedCount }
+    val window = rememberWindowInfo()
+    // Short screen or large system font: one row of buttons, so the screenshot keeps the space.
+    val compact = !window.twoPane && (window.heightDp < 700 || LocalDensity.current.fontScale >= 1.3f)
+    var noticeClosed by rememberSaveable { mutableStateOf(false) }
+    val controls: @Composable () -> Unit = {
+        ReviewControls(
+            compact = compact,
+            drawMode = drawMode,
+            onDrawMode = { drawMode = it },
+            enabled = state.allReady && state.busy == null,
+            busyLabel = state.busy?.label,
+            onShare = vm::share,
+            onSave = {
+                if (android.os.Build.VERSION.SDK_INT < 29) storagePermission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                else vm.save()
+            },
+        )
+    }
+    val notice: @Composable (Modifier) -> Unit = { m ->
+        if (state.entityModelMissing && !noticeClosed) {
+            NoticeBanner(
+                if (compact) "Address detection is still getting ready." else
+                    "Address detection is getting ready. Card, account, ID, OTP, phone and email checks already work.",
+                modifier = m,
+                onClose = { noticeClosed = true },
+            )
+        }
+    }
+    val pages: @Composable (Modifier) -> Unit = { m ->
+        HorizontalPager(
+            state = pager,
+            // Only the visible page is composed: one preview bitmap in memory on low-end phones.
+            beyondViewportPageCount = 0,
+            userScrollEnabled = !drawMode && !zoomed,
+            key = { state.items.getOrNull(it)?.key ?: it },
+            modifier = m,
+        ) { page ->
+            val item = state.items.getOrNull(page) ?: return@HorizontalPager
+            ReviewPage(
+                item = item,
+                vm = vm,
+                drawMode = drawMode,
+                onLongPress = { details = item.key to it },
+                onZoomChanged = { zoomed = it },
+            )
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        // Includes the camera cutout, which sits at the side in landscape.
+        contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
@@ -152,46 +215,46 @@ fun ReviewScreen(
             )
         },
         bottomBar = {
-            ReviewBottomBar(
-                drawMode = drawMode,
-                onDrawMode = { drawMode = it },
-                enabled = state.allReady && state.busy == null,
-                busyLabel = state.busy?.label,
-                onShare = vm::share,
-                onSave = {
-                    if (android.os.Build.VERSION.SDK_INT < 29) storagePermission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                    else vm.save()
-                },
-            )
+            if (!window.twoPane) {
+                Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
+                    // On a tablet in portrait the buttons stay at reading width instead of stretching.
+                    Box(Modifier.fillMaxWidth().navigationBarsPadding(), contentAlignment = Alignment.Center) {
+                        Box(Modifier.widthIn(max = WindowInfo.MAX_CONTENT.dp).padding(horizontal = Spacing.Gutter, vertical = if (compact) 10.dp else 16.dp)) { controls() }
+                    }
+                }
+            }
         },
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            if (state.entityModelMissing) {
-                NoticeBanner(
-                    "Address detection is getting ready. Card, account, ID, OTP, phone and email checks already work.",
-                    modifier = Modifier.padding(horizontal = Spacing.Gutter, vertical = 4.dp),
-                )
-            }
-            CategoryChips(state.items.flatMap { it.detections }, vm::setCategory)
-
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                HorizontalPager(
-                    state = pager,
-                    // Only the visible page is composed: one preview bitmap in memory on low-end phones.
-                    beyondViewportPageCount = 0,
-                    userScrollEnabled = !drawMode && !zoomed,
-                    key = { state.items.getOrNull(it)?.key ?: it },
-                    modifier = Modifier.fillMaxSize(),
-                ) { page ->
-                    val item = state.items.getOrNull(page) ?: return@HorizontalPager
-                    ReviewPage(
-                        item = item,
-                        vm = vm,
-                        drawMode = drawMode,
-                        onLongPress = { details = item.key to it },
-                        onZoomChanged = { zoomed = it },
-                    )
+        if (window.twoPane) {
+            // Landscape phones and wide tablets: the screenshot gets the full height, controls sit beside it.
+            Row(Modifier.padding(padding).fillMaxSize()) {
+                pages(Modifier.weight(1f).fillMaxHeight())
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp),
+                    // Same 8dp top/bottom inset as the image card, so both edges line up.
+                    modifier = Modifier.padding(vertical = 8.dp).width(if (window.widthDp >= 1000) 380.dp else 320.dp).fillMaxHeight(),
+                ) {
+                    // Chips at the top, buttons pinned to the bottom; scrolls if a short screen can't fit both.
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                        Column(
+                            Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(Spacing.Gutter),
+                            verticalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                notice(Modifier)
+                                CategoryChips(state.items.flatMap { it.detections }, vm::setCategory, wrap = true)
+                            }
+                            Box(Modifier.padding(top = 16.dp)) { controls() }
+                        }
+                    }
                 }
+            }
+        } else {
+            Column(Modifier.padding(padding).fillMaxSize()) {
+                notice(Modifier.padding(horizontal = window.gutter, vertical = 4.dp))
+                CategoryChips(state.items.flatMap { it.detections }, vm::setCategory, gutter = window.gutter)
+                pages(Modifier.weight(1f).fillMaxWidth())
             }
         }
     }
@@ -279,14 +342,13 @@ private fun ReviewPage(
     }
 }
 
+/** One chip per category. Scrolls sideways under a phone's top bar; wraps onto lines in the side panel. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CategoryChips(all: List<Detection>, onSet: (Category, Boolean) -> Unit) {
+private fun CategoryChips(all: List<Detection>, onSet: (Category, Boolean) -> Unit, wrap: Boolean = false, gutter: Dp = Spacing.Gutter) {
     val groups = all.groupBy { it.category }.toSortedMap(compareBy { it.ordinal })
     if (groups.isEmpty()) return
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.Gutter, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    val chips: @Composable () -> Unit = {
         groups.forEach { (cat, ds) ->
             val allMasked = ds.all { it.masked }
             FilterChip(
@@ -301,55 +363,81 @@ private fun CategoryChips(all: List<Detection>, onSet: (Category, Boolean) -> Un
             )
         }
     }
+    if (wrap) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
+    } else {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = gutter, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) { chips() }
+    }
 }
 
+/**
+ * Mode switch + Save + Share. [compact] (short phones, big system fonts) puts everything in one row
+ * so the screenshot keeps most of the screen; the draw mode becomes an icon toggle.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ReviewBottomBar(
+private fun ReviewControls(
     drawMode: Boolean,
     onDrawMode: (Boolean) -> Unit,
     enabled: Boolean,
     busyLabel: String?,
     onShare: () -> Unit,
     onSave: () -> Unit,
+    compact: Boolean = false,
 ) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
-        Column(Modifier.navigationBarsPadding().padding(horizontal = Spacing.Gutter, vertical = 16.dp)) {
+    Column {
+        if (!compact) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 SegmentedButton(
                     selected = !drawMode, onClick = { onDrawMode(false) },
                     shape = SegmentedButtonDefaults.itemShape(0, 2),
-                    label = { Text("Tap to hide / show") },
+                    label = { Text("Hide / show", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
                 SegmentedButton(
                     selected = drawMode, onClick = { onDrawMode(true) },
                     shape = SegmentedButtonDefaults.itemShape(1, 2),
                     icon = { Icon(AppIcons.Edit, null, Modifier.size(18.dp)) },
-                    label = { Text("Draw box") },
+                    label = { Text("Draw box", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
             }
             Spacer(Modifier.height(12.dp))
-            if (busyLabel != null) {
-                LinearProgressIndicator(Modifier.fillMaxWidth().clip(CircleShape))
-                Spacer(Modifier.height(8.dp))
-                Text(busyLabel, style = MaterialTheme.typography.bodySmall, modifier = Modifier.align(Alignment.CenterHorizontally))
-                Spacer(Modifier.height(8.dp))
+        } else if (drawMode) {
+            Text(
+                "Drag on the image to draw a box",
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp),
+            )
+        }
+        if (busyLabel != null) {
+            LinearProgressIndicator(Modifier.fillMaxWidth().clip(CircleShape))
+            Spacer(Modifier.height(8.dp))
+            Text(busyLabel, style = MaterialTheme.typography.bodySmall, modifier = Modifier.align(Alignment.CenterHorizontally))
+            Spacer(Modifier.height(8.dp))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val side = if (compact) 48.dp else 56.dp
+            FilledTonalIconButton(onClick = onSave, enabled = enabled, modifier = Modifier.size(side)) {
+                Icon(AppIcons.Download, "Save to gallery")
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalIconButton(onClick = onSave, enabled = enabled, modifier = Modifier.size(56.dp)) {
-                    Icon(AppIcons.Download, "Save to gallery")
+            if (compact) {
+                Spacer(Modifier.width(8.dp))
+                FilledTonalIconToggleButton(checked = drawMode, onCheckedChange = onDrawMode, modifier = Modifier.size(side)) {
+                    Icon(AppIcons.Edit, "Draw box")
                 }
-                Spacer(Modifier.width(12.dp))
-                Button(
-                    onClick = onShare,
-                    enabled = enabled,
-                    modifier = Modifier.weight(1f).height(56.dp),
-                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                ) {
-                    Icon(AppIcons.Share, null, Modifier.size(20.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text("Share safely", style = MaterialTheme.typography.titleMedium)
-                }
+            }
+            Spacer(Modifier.width(if (compact) 8.dp else 12.dp))
+            Button(
+                onClick = onShare,
+                enabled = enabled,
+                modifier = Modifier.weight(1f).heightIn(min = side),
+                contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+            ) {
+                Icon(AppIcons.Share, null, Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
+                Text("Share safely", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
