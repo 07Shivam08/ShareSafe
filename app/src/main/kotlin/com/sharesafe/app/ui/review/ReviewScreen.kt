@@ -81,7 +81,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.safeDrawing
@@ -133,7 +132,9 @@ fun ReviewScreen(
     val totalMasked = state.items.sumOf { it.maskedCount }
     val window = rememberWindowInfo()
     // Short screen or large system font: one row of buttons, so the screenshot keeps the space.
-    val compact = !window.twoPane && (window.heightDp < 700 || LocalDensity.current.fontScale >= 1.3f)
+    // Phones held sideways are short too: their side panel gets the same one-row buttons.
+    val compact = if (window.twoPane) window.short || LocalDensity.current.fontScale >= 1.3f
+    else window.heightDp < 700 || LocalDensity.current.fontScale >= 1.3f
     var noticeClosed by rememberSaveable { mutableStateOf(false) }
     val controls: @Composable () -> Unit = {
         ReviewControls(
@@ -235,18 +236,17 @@ fun ReviewScreen(
                     // Same 8dp top/bottom inset as the image card, so both edges line up.
                     modifier = Modifier.padding(vertical = 8.dp).width(if (window.widthDp >= 1000) 380.dp else 320.dp).fillMaxHeight(),
                 ) {
-                    // Chips at the top, buttons pinned to the bottom; scrolls if a short screen can't fit both.
-                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                    // Notice + chips scroll in the space left over; the buttons are pinned below them and
+                    // always fully visible, even on a phone held sideways.
+                    Column(Modifier.fillMaxSize().padding(Spacing.Gutter)) {
                         Column(
-                            Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(Spacing.Gutter),
-                            verticalArrangement = Arrangement.SpaceBetween,
+                            Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                notice(Modifier)
-                                CategoryChips(state.items.flatMap { it.detections }, vm::setCategory, wrap = true)
-                            }
-                            Box(Modifier.padding(top = 16.dp)) { controls() }
+                            notice(Modifier)
+                            CategoryChips(state.items.flatMap { it.detections }, vm::setCategory, wrap = true)
                         }
+                        Box(Modifier.padding(top = 12.dp)) { controls() }
                     }
                 }
             }

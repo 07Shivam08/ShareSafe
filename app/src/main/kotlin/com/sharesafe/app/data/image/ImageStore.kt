@@ -109,12 +109,20 @@ class ImageStore @Inject constructor(
         val slack = if (hardware) 2.5 else 4.0
         var sample = 1
         while (info.pixels / (sample.toLong() * sample) > maxPixels * slack) sample *= 2
-        val opts = BitmapFactory.Options().apply {
-            inSampleSize = sample
-            inPreferredConfig = config
-            inMutable = mutable && !info.needsTransform && !hardware
+        // Huge photos on a busy low-RAM phone: if the decoder can't get memory (null or OOM),
+        // retry at half the size instead of failing the whole scan. Up to 3 tries.
+        var bmp: Bitmap? = null
+        for (attempt in 0 until 3) {
+            val opts = BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = config
+                inMutable = mutable && !info.needsTransform && !hardware
+            }
+            bmp = try { BitmapFactory.decodeFile(file.absolutePath, opts) } catch (_: OutOfMemoryError) { null }
+            if (bmp != null || opts.outWidth <= 0) break   // decoded, or not an image at all
+            sample *= 2
         }
-        var bmp = BitmapFactory.decodeFile(file.absolutePath, opts) ?: return null
+        bmp ?: return null
 
         // Exact downscale to the pixel budget (keeps aspect ratio).
         val px = bmp.width.toLong() * bmp.height

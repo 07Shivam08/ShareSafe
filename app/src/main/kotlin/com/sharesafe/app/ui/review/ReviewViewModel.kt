@@ -125,6 +125,8 @@ class ReviewViewModel @Inject constructor(
                     }
                 }.onFailure { e ->
                     if (e is kotlinx.coroutines.CancellationException) throw e
+                    // Local logcat only (never uploaded); the exception carries no image content.
+                    android.util.Log.w("ShareSafe", "Scan failed: ${e.javaClass.simpleName}", e)
                     updateItem(key) {
                         it.copy(
                             status = if (it.info != null) ItemStatus.READY else ItemStatus.FAILED,
