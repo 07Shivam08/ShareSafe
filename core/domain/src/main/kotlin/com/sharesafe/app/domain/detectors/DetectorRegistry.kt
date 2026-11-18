@@ -16,6 +16,10 @@ object DetectorRegistry {
         EmailDetector(),
         PhoneDetector(proximity),
         AddressDetector(),
+        // Labelled values (forms, receipts, ID cards)
+        LabelledIdDetector(),
+        NameDetector(),
+        ReferenceNumberDetector(),
         // EU
         IbanDetector(proximity),
         // US
@@ -38,10 +42,11 @@ object DetectorRegistry {
      *  - a match lying entirely inside a different, at-least-as-strong match is dropped
      *    (e.g. a "phone" slice inside a checksum-valid IBAN).
      * Partially overlapping matches are kept; merging their boxes is the pipeline's job.
+     * Finally every repeat of a found value is added ([RepeatedValues]).
      */
     fun runAll(index: TextIndex, regions: Set<Region>, proximity: KeywordProximity = KeywordProximity()): List<TextMatch> {
         val raw = detectorsFor(regions, proximity).flatMap { it.detect(index) }
-        return dedupe(raw)
+        return RepeatedValues.extend(index.text, dedupe(raw))
     }
 
     fun dedupe(matches: List<TextMatch>): List<TextMatch> {

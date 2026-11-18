@@ -25,6 +25,9 @@ class TextIndex(page: OcrPage) {
     val lines: List<Line>
     private val words: List<Word>
 
+    /** Every OCR word's box, in image pixels (used to snap hand-drawn boxes to whole words). */
+    val wordBoxes: List<Box> get() = words.map { it.quad.bounds }
+
     init {
         val sb = StringBuilder()
         val lineList = ArrayList<Line>()

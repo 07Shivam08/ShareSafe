@@ -85,6 +85,28 @@ data class Quad(val tl: Pt, val tr: Pt, val br: Pt, val bl: Pt) {
         return Quad(push(tl), push(tr), push(br), push(bl))
     }
 
+    /**
+     * Grows the quad by [along] pixels in the reading direction (both ends) and [across] pixels
+     * perpendicular to it, so a rotated word grows along its own axes.
+     */
+    fun padded(along: Float, across: Float): Quad {
+        fun unit(a: Pt, b: Pt): Pt {
+            val d = b - a
+            val len = kotlin.math.sqrt(d.x * d.x + d.y * d.y)
+            return if (len == 0f) Pt(0f, 0f) else d * (1f / len)
+        }
+        val u = unit(tl, tr) * along
+        val v = unit(tl, bl) * across
+        return Quad(tl - u - v, tr + u - v, br + u + v, bl - u + v)
+    }
+
+    /** Text height: distance between the top and bottom edge (not the axis-aligned bounds). */
+    val height: Float
+        get() {
+            val d = bl - tl
+            return kotlin.math.sqrt(d.x * d.x + d.y * d.y)
+        }
+
     fun scaled(s: Float) = Quad(tl * s, tr * s, br * s, bl * s)
 
     companion object {

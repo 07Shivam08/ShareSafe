@@ -17,7 +17,7 @@ $page = (Resolve-Path (Join-Path $here "screens.html")).Path -replace '\\', '/'
 $profile = Join-Path $env:TEMP "sharesafe-chrome-profile"
 $common = @("--headless=new", "--disable-gpu", "--hide-scrollbars", "--user-data-dir=$profile",
             "--window-size=412,915", "--force-device-scale-factor=2.625", "--virtual-time-budget=2000")
-$types = "bank", "card", "otp", "delivery", "idcard", "eubank", "chat"
+$types = "bank", "card", "otp", "delivery", "idcard", "eubank", "chat", "receipt"
 
 foreach ($t in $types) {
     for ($s = 1; $s -le $PerType; $s++) {

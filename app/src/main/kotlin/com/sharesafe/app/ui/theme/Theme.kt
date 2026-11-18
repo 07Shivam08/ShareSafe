@@ -125,6 +125,7 @@ fun Category.color(): Color = when (this) {
     Category.CARD -> Color(0xFFE53935)
     Category.ACCOUNT -> Color(0xFFFB8C00)
     Category.ID -> Color(0xFF8E24AA)
+    Category.NAME -> Color(0xFF6D4C41)
     Category.OTP -> Color(0xFFD81B60)
     Category.CONTACT -> Color(0xFF1E88E5)
     Category.ADDRESS -> Color(0xFF00897B)

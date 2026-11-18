@@ -6,7 +6,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,8 +30,11 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import com.sharesafe.app.domain.ManualBox
 import com.sharesafe.app.domain.MaskGeometry
+import com.sharesafe.app.domain.model.Box
 import com.sharesafe.app.domain.model.Detection
+import com.sharesafe.app.domain.model.SensitiveType
 import com.sharesafe.app.domain.model.Pt
 import com.sharesafe.app.domain.model.Quad
 import com.sharesafe.app.ui.theme.color
@@ -43,7 +45,9 @@ import kotlin.math.min
  * One image with its detection boxes, drawn in a single Canvas (cheap to recompose).
  * - pinch to zoom, two-finger pan (one-finger swipes go to the pager when not zoomed);
  * - tap a box to mask/unmask, long-press for details;
- * - in draw mode, drag to add a manual box.
+ * - in draw mode: one finger drags a box (previewed already snapped to the words it touches),
+ *   two fingers zoom/pan (and cancel a half-drawn box), tap a box you drew to remove it,
+ *   double-tap to zoom in or out.
  * All coordinates handed back are full-size image pixels.
  */
 @Composable
@@ -56,14 +60,19 @@ fun RedactionCanvas(
     onTap: (Detection) -> Unit,
     onLongPress: (Detection) -> Unit,
     onDraw: (Quad) -> Unit,
+    /** Draw mode: tapped a box the user drew. */
+    onRemoveManual: (Detection) -> Unit,
     onZoomChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    /** OCR word boxes (image pixels), for the snapped draw preview. */
+    words: List<Box> = emptyList(),
 ) {
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
     var dragStart by remember { mutableStateOf<Offset?>(null) }
     var dragEnd by remember { mutableStateOf<Offset?>(null) }
     val latestDetections by rememberUpdatedState(detections)
+    val latestWords by rememberUpdatedState(words)
     val density = LocalDensity.current
     val stroke = with(density) { 2f * this.density }
     val dash = remember(stroke) { PathEffect.dashPathEffect(floatArrayOf(stroke * 4, stroke * 3)) }
@@ -94,6 +103,25 @@ fun RedactionCanvas(
             return Offset(p.x.coerceIn(-maxX, maxX), p.y.coerceIn(-maxY, maxY))
         }
 
+        /** Zoom to [newZoom], keeping the image point under [c] (screen) where it is. */
+        fun zoomAround(newZoom: Float, c: Offset, extraPan: Offset = Offset.Zero) {
+            val k = newZoom / zoom
+            val anchored = (pan - (c - center)) * k + (c - center) + extraPan
+            zoom = newZoom
+            pan = if (newZoom <= 1.01f) Offset.Zero else clampPan(newZoom, anchored)
+            onZoomChanged(zoom > 1.01f)
+        }
+
+        /** The finger rectangle in image pixels, clamped to the image. */
+        fun drawnBox(a: Offset, b: Offset): Box {
+            val p1 = screenToImage(a)
+            val p2 = screenToImage(b)
+            return Box(
+                min(p1.x, p2.x).coerceIn(0f, imageWidth.toFloat()), min(p1.y, p2.y).coerceIn(0f, imageHeight.toFloat()),
+                max(p1.x, p2.x).coerceIn(0f, imageWidth.toFloat()), max(p1.y, p2.y).coerceIn(0f, imageHeight.toFloat()),
+            )
+        }
+
         Canvas(
             Modifier
                 .fillMaxSize()
@@ -102,11 +130,7 @@ fun RedactionCanvas(
                     detectTapGestures(
                         onTap = { p -> hit(p)?.let(onTap) },
                         onLongPress = { p -> hit(p)?.let(onLongPress) },
-                        onDoubleTap = {
-                            zoom = if (zoom > 1.01f) 1f else 2.5f
-                            pan = Offset.Zero
-                            onZoomChanged(zoom > 1.01f)
-                        },
+                        onDoubleTap = { p -> zoomAround(if (zoom > 1.01f) 1f else DOUBLE_TAP_ZOOM, p) },
                     )
                 }
                 .pointerInput(imageWidth, imageHeight, boxW, boxH, drawMode) {
@@ -117,16 +141,9 @@ fun RedactionCanvas(
                             val event = awaitPointerEvent()
                             val pressed = event.changes.count { it.pressed }
                             if (pressed >= 2 || (zoom > 1.01f && !drawMode)) {
-                                val z = event.calculateZoom()
-                                val p = event.calculatePan()
-                                val c = event.calculateCentroid()
-                                val newZoom = (zoom * z).coerceIn(1f, 6f)
                                 // Keep the point under the fingers steady while zooming.
-                                val k = newZoom / zoom
-                                val anchored = (pan - (c - center)) * k + (c - center) + p
-                                zoom = newZoom
-                                pan = if (newZoom <= 1.01f) Offset.Zero else clampPan(newZoom, anchored)
-                                onZoomChanged(zoom > 1.01f)
+                                val newZoom = (zoom * event.calculateZoom()).coerceIn(1f, MAX_ZOOM)
+                                zoomAround(newZoom, event.calculateCentroid(), event.calculatePan())
                                 event.changes.forEach { if (it.positionChanged()) it.consume() }
                             }
                         } while (event.changes.any { it.pressed })
@@ -134,23 +151,52 @@ fun RedactionCanvas(
                 }
                 .pointerInput(drawMode, imageWidth, imageHeight, boxW, boxH) {
                     if (!drawMode) return@pointerInput
-                    detectDragGestures(
-                        onDragStart = { dragStart = it; dragEnd = it },
-                        onDrag = { change, _ -> change.consume(); dragEnd = change.position },
-                        onDragEnd = {
-                            val a = dragStart; val b = dragEnd
-                            if (a != null && b != null) {
-                                val p1 = screenToImage(a); val p2 = screenToImage(b)
-                                val l = min(p1.x, p2.x).coerceIn(0f, imageWidth.toFloat())
-                                val r = max(p1.x, p2.x).coerceIn(0f, imageWidth.toFloat())
-                                val t = min(p1.y, p2.y).coerceIn(0f, imageHeight.toFloat())
-                                val btm = max(p1.y, p2.y).coerceIn(0f, imageHeight.toFloat())
-                                if (r - l > 4 && btm - t > 4) onDraw(Quad(Pt(l, t), Pt(r, t), Pt(r, btm), Pt(l, btm)))
+                    var lastTapAt = 0L
+                    var lastTapPos = Offset.Zero
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        var current = down.position
+                        var drawing = false
+                        var multiTouch = false
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (event.changes.count { it.pressed } >= 2) {
+                                // A second finger means zoom/pan: drop the half-drawn box.
+                                multiTouch = true
+                                dragStart = null
+                                dragEnd = null
                             }
-                            dragStart = null; dragEnd = null
-                        },
-                        onDragCancel = { dragStart = null; dragEnd = null },
-                    )
+                            val finger = event.changes.firstOrNull { it.id == down.id }
+                            if (finger == null || !finger.pressed) break
+                            if (multiTouch) continue
+                            current = finger.position
+                            if (!drawing && (current - down.position).getDistance() > viewConfiguration.touchSlop) drawing = true
+                            if (drawing) {
+                                finger.consume()
+                                dragStart = down.position
+                                dragEnd = current
+                            }
+                        }
+                        dragStart = null
+                        dragEnd = null
+                        if (multiTouch) return@awaitEachGesture
+                        if (drawing) {
+                            val box = drawnBox(down.position, current)
+                            if (box.width > 4 && box.height > 4) onDraw(box.toQuad())
+                            return@awaitEachGesture
+                        }
+                        // A tap: double-tap zooms; a single tap on a box you drew removes it (Undo brings it back).
+                        val doubleTap = down.uptimeMillis - lastTapAt < viewConfiguration.doubleTapTimeoutMillis &&
+                            (down.position - lastTapPos).getDistance() < viewConfiguration.touchSlop * 4
+                        if (doubleTap) {
+                            lastTapAt = 0L
+                            zoomAround(if (zoom > 1.01f) 1f else DOUBLE_TAP_ZOOM, down.position)
+                        } else {
+                            lastTapAt = down.uptimeMillis
+                            lastTapPos = down.position
+                            hit(down.position)?.takeIf { it.type == SensitiveType.MANUAL }?.let(onRemoveManual)
+                        }
+                    }
                 },
         ) {
             withTransform({
@@ -184,13 +230,28 @@ fun RedactionCanvas(
                     }
                 }
             }
-            val a = dragStart; val b = dragEnd
+            val a = dragStart
+            val b = dragEnd
             if (a != null && b != null) {
+                // What will really be hidden: the drawn box grown to whole words, with mask padding.
+                val snapped = MaskGeometry.paddedQuad(ManualBox.snap(drawnBox(a, b), latestWords).toQuad()).bounds
+                withTransform({
+                    translate(pan.x, pan.y)
+                    scale(zoom, zoom, center)
+                }) {
+                    val tl = Offset(fitOffset.x + snapped.left * fit, fitOffset.y + snapped.top * fit)
+                    val size = Size(snapped.width * fit, snapped.height * fit)
+                    drawRect(Color.Black.copy(alpha = 0.7f), tl, size)
+                    drawRect(Color.White, tl, size, style = Stroke(width = stroke / zoom))
+                }
+                // The finger rectangle itself, thin and dashed.
                 val tl = Offset(min(a.x, b.x), min(a.y, b.y))
                 val size = Size(kotlin.math.abs(a.x - b.x), kotlin.math.abs(a.y - b.y))
-                drawRect(Color.Black.copy(alpha = 0.6f), tl, size)
-                drawRect(Color.White, tl, size, style = Stroke(width = stroke))
+                drawRect(Color.White.copy(alpha = 0.8f), tl, size, style = Stroke(width = stroke / 2, pathEffect = dash))
             }
         }
     }
 }
+
+private const val MAX_ZOOM = 6f
+private const val DOUBLE_TAP_ZOOM = 2.5f

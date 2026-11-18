@@ -39,7 +39,9 @@ class AddressDetector(
             if ('@' in line.text) continue // "Email address" label above an email
             val sameLineLabel = labelOnLine(line.text)
             val valueFrom = sameLineLabel?.let { valueStart(line.text, it) } ?: 0
-            val value = line.text.substring(valueFrom)
+            // Shapes are checked on look-alike-normalised text ("Berlin 1O115" -> "Berlin 10115");
+            // normalize() keeps every character position, so offsets still match the OCR text.
+            val value = LookAlikes.normalize(line.text.substring(valueFrom))
             if (value.isBlank()) continue
 
             val street = streetMatch(value)

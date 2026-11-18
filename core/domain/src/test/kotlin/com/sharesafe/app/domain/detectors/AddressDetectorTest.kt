@@ -52,6 +52,9 @@ class AddressDetectorTest {
     @Test fun `US city state zip is enough on its own`() =
         assertEquals(listOf("Austin, TX 73301"), found(d, "Austin, TX 73301"))
 
+    @Test fun `postcode with a letter O read for zero`() =
+        assertEquals(listOf("97 Hauptstrasse", "Berlin 1O115"), found(d, "97 Hauptstrasse", "Berlin 1O115"))
+
     // --- Things on the benchmark screens that are NOT addresses ---
     @Test fun `pin code in an SMS is not an address`() =
         assertTrue(found(d, "Your parcel will arrive on 12/5. Pin code 512345 confirmed.").isEmpty())

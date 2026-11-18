@@ -70,6 +70,7 @@ class AppViewModel @Inject constructor(
     fun setHistory(v: Boolean) = edit { settingsRepo.setHistory(v); if (!v) historyRepo.clear() }
     fun setMaskAmounts(v: Boolean) = edit { settingsRepo.setMaskAmounts(v) }
     fun setMaskTracking(v: Boolean) = edit { settingsRepo.setMaskTracking(v) }
+    fun setMaskReferences(v: Boolean) = edit { settingsRepo.setMaskReferences(v) }
     fun clearHistory() = viewModelScope.launch { historyRepo.clear() }
     fun deleteHistory(e: HistoryEntity) = viewModelScope.launch { historyRepo.delete(e) }
 

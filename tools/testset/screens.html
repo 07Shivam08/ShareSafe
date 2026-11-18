@@ -106,7 +106,7 @@ const screens = {
   },
   delivery() {
     return `<div class="top">Order #${digits(7)}</div>
-      <div class="card"><div class="lbl">Deliver to</div><div class="val">${name()}</div>
+      <div class="card"><div class="lbl">Deliver to</div><div class="val">${L('NAME', name())}</div>
       <div class="val">${L('ADDRESS', street(), 'div')}</div><div class="val">${L('ADDRESS', city(), 'div')}</div>
       <div class="lbl">Contact</div><div class="val">${L('CONTACT', '(' + ri(201,989) + ') ' + digits(3) + '-' + digits(4))}</div>
       <div class="lbl">Email</div><div class="val">${L('CONTACT', email())}</div></div>`;
@@ -117,7 +117,7 @@ const screens = {
     if (kind === 'aadhaar') id = `<div class="lbl">Aadhaar No.</div><div class="val big">${L('ID', group4(aadhaar()))}</div>`;
     else if (kind === 'pan') id = `<div class="lbl">Permanent Account Number</div><div class="val big">${L('ID', 'ABC' + pick(['P','C','H']) + pick(['K','S','V']) + digits(4) + 'Z')}</div>`;
     else id = `<div class="lbl">SSN</div><div class="val big">${L('ID', ri(100,665) + '-' + ri(10,99) + '-' + ri(1000,9999))}</div>`;
-    return `<div class="top">ID Card</div><div class="card"><div class="lbl">Name</div><div class="val">${name()}</div>${id}
+    return `<div class="top">ID Card</div><div class="card"><div class="lbl">Name</div><div class="val">${L('NAME', name())}</div>${id}
       <div class="lbl">Address</div><div class="val">${L('ADDRESS', street() + ', ' + city(), 'div')}</div>
       <div class="lbl">Not an ID (fails checksum)</div><div class="val">${group4((() => { const a = aadhaar(); return a.slice(0,11) + ((+a[11] + 3) % 10); })())}</div></div>`;
   },
@@ -125,11 +125,27 @@ const screens = {
     const cc = pick([['DE',18],['FR',23],['NL',14],['ES',20]]);
     return `<div class="top">Bank transfer</div>
       <div class="card"><div class="lbl">IBAN</div><div class="val">${L('ACCOUNT', group4(ibanFor(cc[0], cc[1])))}</div>
-      <div class="lbl">Beneficiary</div><div class="val">${name()}</div>
+      <div class="lbl">Beneficiary</div><div class="val">${L('NAME', name())}</div>
       <div class="lbl">Reference</div><div class="val">INV-${digits(6)}</div>
       <div class="lbl">Amount</div><div class="val">€${ri(10,999)},${digits(2)}</div></div>
       <div class="card"><div class="lbl">US wire · Routing number</div><div class="val">${L('ACCOUNT', aba())}</div>
       <div class="lbl">Account</div><div class="val">${L('ACCOUNT', digits(10))}</div></div>`;
+  },
+  receipt() {
+    // Fee / insurance receipt: values after "Label :", two columns, details repeated in a remark.
+    const student = pick(['RAHUL VERMA','ASHA NAIR','TOM BECKER','SARA LOPEZ','PRIYA SHARMA']);
+    const father = pick(['SURESH KUMAR VERMA','MOHAN NAIR','PETER BECKER','LUIS LOPEZ','ANIL SHARMA']);
+    const login = '1' + digits(10);
+    const enrol = '01' + digits(2) + pick(['CS','EC','ME']) + digits(6);
+    return `<div class="top">${pick(['Example College of Technology','Sample Institute of Science'])}</div>
+      <div class="card"><div class="row"><span class="muted">Fees Receipt</span><span>Session : 2026-2027</span></div>
+      <div class="row"><span>Scholar No. : ${L('ID', digits(2) + '-' + digits(2) + '-' + digits(3))}</span><span>Receipt No. : ${ri(1000,9999)}</span></div>
+      <div class="row"><span>Enrollment No. : ${L('ID', enrol)}</span><span>Login ID : ${L('ID', login)}</span></div>
+      <div class="row"><span>Student Name : ${L('NAME', student)}</span><span>Date : ${ri(1,28)}-Aug-2026</span></div>
+      <div class="row"><span>Father Name : ${L('NAME', father)}</span></div>
+      <div class="row"><span class="muted">TUITION FEE</span><span>${ri(20,90)},${digits(3)}.00</span></div>
+      <div class="lbl">ChqNo/Transaction No : ${digits(14)}</div>
+      <div class="val">Remark : Academic Fee / ${L('NAME', student)} / ${L('ID', login)} /</div></div>`;
   },
   chat() {
     return `<div class="top">${name()}</div>

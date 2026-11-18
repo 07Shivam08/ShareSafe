@@ -5,6 +5,7 @@ enum class Category(val label: String, val maskLabel: String) {
     CARD("Card", "CARD"),
     ACCOUNT("Account", "ACCOUNT"),
     ID("ID", "ID"),
+    NAME("Name", "NAME"),
     OTP("OTP", "OTP"),
     CONTACT("Contact", "CONTACT"),
     ADDRESS("Address", "ADDRESS"),
@@ -25,6 +26,8 @@ enum class SensitiveType(val category: Category, val label: String) {
     AADHAAR(Category.ID, "Aadhaar number"),
     PAN(Category.ID, "PAN"),
     PASSPORT_OR_ID(Category.ID, "Passport / ID number"),
+    ID_NUMBER(Category.ID, "ID number"),
+    PERSON_NAME(Category.NAME, "Name"),
     OTP(Category.OTP, "One-time code"),
     PHONE(Category.CONTACT, "Phone number"),
     EMAIL(Category.CONTACT, "Email"),
@@ -35,6 +38,7 @@ enum class SensitiveType(val category: Category, val label: String) {
     BARCODE(Category.QR, "Barcode"),
     TRACKING_NUMBER(Category.OTHER, "Tracking number"),
     MONEY(Category.OTHER, "Amount"),
+    TRANSACTION_REF(Category.OTHER, "Transaction / reference number"),
     MANUAL(Category.OTHER, "Added by you"),
 }
 

@@ -29,6 +29,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -146,10 +147,13 @@ fun ReviewScreen(
     else window.heightDp < 700 || LocalDensity.current.fontScale >= 1.3f
     var noticeClosed by rememberSaveable { mutableStateOf(false) }
     val controls: @Composable () -> Unit = {
+        val current = state.items.getOrNull(pager.currentPage)
         ReviewControls(
             compact = compact,
             drawMode = drawMode,
             onDrawMode = { drawMode = it },
+            canUndo = current?.drawHistory?.isNotEmpty() == true,
+            onUndo = { current?.let { vm.undoDraw(it.key) } },
             enabled = state.allReady && state.busy == null,
             busyLabel = state.busy?.let { stringResource(it.label) },
             onShare = vm::share,
@@ -311,10 +315,13 @@ private fun ReviewPage(
                 onTap = { vm.toggle(item.key, it.id) },
                 onLongPress = onLongPress,
                 onDraw = { vm.addManual(item.key, it) },
+                onRemoveManual = { vm.remove(item.key, it.id) },
                 onZoomChanged = onZoomChanged,
                 modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)),
+                words = item.words,
             )
         }
+
         AnimatedVisibility(
             visible = item.status == ItemStatus.COPYING || item.status == ItemStatus.ANALYZING,
             enter = fadeIn(), exit = fadeOut(),
@@ -390,6 +397,8 @@ private fun CategoryChips(all: List<Detection>, onSet: (Category, Boolean) -> Un
 private fun ReviewControls(
     drawMode: Boolean,
     onDrawMode: (Boolean) -> Unit,
+    canUndo: Boolean,
+    onUndo: () -> Unit,
     enabled: Boolean,
     busyLabel: String?,
     onShare: () -> Unit,
@@ -412,12 +421,11 @@ private fun ReviewControls(
                 )
             }
             Spacer(Modifier.height(12.dp))
-        } else if (drawMode) {
-            Text(
-                stringResource(R.string.review_draw_hint),
-                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp),
-            )
+        }
+        if (drawMode) {
+            // Below the image, never on top of it: the hint and Undo must not hide what you check.
+            DrawBar(canUndo, onUndo)
+            Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
         }
         if (busyLabel != null) {
             LinearProgressIndicator(Modifier.fillMaxWidth().clip(CircleShape))
@@ -447,6 +455,29 @@ private fun ReviewControls(
                 Spacer(Modifier.width(10.dp))
                 Text(stringResource(R.string.review_share_safely), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+        }
+    }
+}
+
+/** Draw mode: how to draw, and Undo for the last box drawn or removed on this image. */
+@Composable
+private fun DrawBar(canUndo: Boolean, onUndo: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.review_draw_hint),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f).padding(end = 12.dp),
+        )
+        FilledTonalButton(
+            onClick = onUndo,
+            enabled = canUndo,
+            contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+            Icon(AppIcons.Undo, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.review_undo))
         }
     }
 }

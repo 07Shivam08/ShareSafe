@@ -15,6 +15,8 @@ data class RedactionSettings(
     val historyEnabled: Boolean = true,
     val maskAmounts: Boolean = false,
     val maskTracking: Boolean = true,
+    /** Transaction / UTR / order numbers. Off by default: a payment receipt is usually shared to show them. */
+    val maskReferences: Boolean = false,
     val onboardingDone: Boolean = false,
 ) {
     companion object {
@@ -31,6 +33,7 @@ object Policy {
         SensitiveType.MANUAL -> true
         SensitiveType.MONEY -> settings.maskAmounts
         SensitiveType.TRACKING_NUMBER -> settings.maskTracking
+        SensitiveType.TRANSACTION_REF -> settings.maskReferences
         else -> type.category in settings.enabledCategories
     }
 

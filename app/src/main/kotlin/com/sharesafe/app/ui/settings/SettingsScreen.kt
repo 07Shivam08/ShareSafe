@@ -120,6 +120,14 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onBenchmark: () -> Unit
                     )
                     RowDivider(indented = true)
                     ListRow(
+                        title = stringResource(R.string.settings_references_title),
+                        hint = stringResource(R.string.settings_references_hint),
+                        reserveLeading = true,
+                        onClick = { vm.setMaskReferences(!s.maskReferences) },
+                        trailing = { Switch(checked = s.maskReferences, onCheckedChange = vm::setMaskReferences) },
+                    )
+                    RowDivider(indented = true)
+                    ListRow(
                         title = stringResource(R.string.settings_amounts_title),
                         hint = stringResource(R.string.settings_amounts_hint),
                         reserveLeading = true,
@@ -241,6 +249,7 @@ private fun categoryHint(c: Category): Int? = when (c) {
     Category.CARD -> R.string.settings_hint_card
     Category.ACCOUNT -> R.string.settings_hint_account
     Category.ID -> R.string.settings_hint_id
+    Category.NAME -> R.string.settings_hint_name
     Category.OTP -> R.string.settings_hint_otp
     Category.CONTACT -> R.string.settings_hint_contact
     Category.ADDRESS -> R.string.settings_hint_address

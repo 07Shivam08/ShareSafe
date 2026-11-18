@@ -20,8 +20,11 @@ import com.sharesafe.app.data.settings.SettingsRepository
 import com.sharesafe.app.data.share.ShareHelper
 import com.sharesafe.app.domain.RedactionSettings
 import com.sharesafe.app.domain.model.Category
+import com.sharesafe.app.domain.ManualBox
+import com.sharesafe.app.domain.model.Box
 import com.sharesafe.app.domain.model.Detection
 import com.sharesafe.app.domain.model.Quad
+import com.sharesafe.app.domain.model.SensitiveType
 import com.sharesafe.app.domain.perf.PerformanceBudget
 import com.sharesafe.app.ui.components.UiText
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -50,8 +53,18 @@ data class ReviewItem(
     val detections: List<Detection> = emptyList(),
     @StringRes val error: Int? = null,
     val totalMs: Long = 0,
+    /** OCR word boxes (image pixels): hand-drawn boxes snap to them. */
+    val words: List<Box> = emptyList(),
+    /** Draw-mode actions on this image, newest last, for Undo. */
+    val drawHistory: List<DrawStep> = emptyList(),
 ) {
     val maskedCount get() = detections.count { it.masked }
+}
+
+/** One undoable draw-mode action. */
+sealed interface DrawStep {
+    data class Added(val id: String) : DrawStep
+    data class Removed(val detection: Detection, val position: Int) : DrawStep
 }
 
 enum class BusyOp(@StringRes val label: Int) { SHARING(R.string.review_busy_sharing), SAVING(R.string.review_busy_saving) }
@@ -124,7 +137,7 @@ class ReviewViewModel @Inject constructor(
                     pipeline.analyze(f, settings) { stage -> updateItem(key) { it.copy(stage = stage) } }
                 }.onSuccess { r ->
                     updateItem(key) {
-                        it.copy(info = r.info, detections = r.detections, status = ItemStatus.READY, totalMs = r.timings.totalMs)
+                        it.copy(info = r.info, detections = r.detections, status = ItemStatus.READY, totalMs = r.timings.totalMs, words = r.words)
                     }
                 }.onFailure { e ->
                     if (e is kotlinx.coroutines.CancellationException) throw e
@@ -160,9 +173,30 @@ class ReviewViewModel @Inject constructor(
         })
     }
 
-    fun addManual(key: String, quad: Quad) = updateDetections(key) { it + pipeline.newManualDetection(quad) }
+    /** Adds a hand-drawn box, grown to cover every word it touches (see [ManualBox]). */
+    fun addManual(key: String, quad: Quad) = updateItem(key) { item ->
+        val d = pipeline.newManualDetection(ManualBox.snap(quad.bounds, item.words).toQuad())
+        item.copy(detections = item.detections + d, drawHistory = item.drawHistory + DrawStep.Added(d.id))
+    }
 
-    fun remove(key: String, id: String) = updateDetections(key) { ds -> ds.filterNot { it.id == id } }
+    /** Removes a box; boxes drawn by hand can be brought back with [undoDraw]. */
+    fun remove(key: String, id: String) = updateItem(key) { item ->
+        val i = item.detections.indexOfFirst { it.id == id }
+        if (i < 0) return@updateItem item
+        val d = item.detections[i]
+        val history = if (d.type == SensitiveType.MANUAL) item.drawHistory + DrawStep.Removed(d, i) else item.drawHistory
+        item.copy(detections = item.detections.filterNot { it.id == id }, drawHistory = history)
+    }
+
+    /** Undoes the last draw-mode action on this image: removes the last drawn box, or restores a removed one. */
+    fun undoDraw(key: String) = updateItem(key) { item ->
+        val step = item.drawHistory.lastOrNull() ?: return@updateItem item
+        val ds = when (step) {
+            is DrawStep.Added -> item.detections.filterNot { it.id == step.id }
+            is DrawStep.Removed -> item.detections.toMutableList().apply { add(step.position.coerceAtMost(size), step.detection) }
+        }
+        item.copy(detections = ds, drawHistory = item.drawHistory.dropLast(1))
+    }
 
     // ---------- previews ----------
 

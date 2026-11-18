@@ -19,9 +19,12 @@ object Fixtures {
     const val GLYPH_H = 20f
     const val ROW_PITCH = 40f
 
-    data class Placed(val text: String, val col: Int, val row: Int)
+    data class Placed(val text: String, val col: Int, val row: Float)
 
-    fun at(text: String, col: Int, row: Int) = Placed(text, col, row)
+    fun at(text: String, col: Int, row: Int) = Placed(text, col, row.toFloat())
+
+    /** Fractional rows: e.g. 1.6 puts a wrapped line closer than a normal row. */
+    fun at(text: String, col: Int, row: Double) = Placed(text, col, row.toFloat())
 
     /** Each [Placed] becomes one OCR line in its own block; words keep their exact grid columns. */
     fun page(vararg lines: Placed): OcrPage {
@@ -44,7 +47,7 @@ object Fixtures {
 
     /** One OCR line per string, row = position in the list, starting at column 0. */
     fun page(vararg lines: String): OcrPage =
-        page(*lines.mapIndexed { i, s -> Placed(s, 0, i) }.toTypedArray())
+        page(*lines.mapIndexed { i, s -> Placed(s, 0, i.toFloat()) }.toTypedArray())
 
     fun index(vararg lines: String) = TextIndex(page(*lines))
 

@@ -23,6 +23,7 @@ fun Category.labelRes(): Int = when (this) {
     Category.CARD -> R.string.category_card
     Category.ACCOUNT -> R.string.category_account
     Category.ID -> R.string.category_id
+    Category.NAME -> R.string.category_name
     Category.OTP -> R.string.category_otp
     Category.CONTACT -> R.string.category_contact
     Category.ADDRESS -> R.string.category_address
@@ -43,6 +44,8 @@ fun SensitiveType.labelRes(): Int = when (this) {
     SensitiveType.AADHAAR -> R.string.type_aadhaar
     SensitiveType.PAN -> R.string.type_pan
     SensitiveType.PASSPORT_OR_ID -> R.string.type_passport_or_id
+    SensitiveType.ID_NUMBER -> R.string.type_id_number
+    SensitiveType.PERSON_NAME -> R.string.type_person_name
     SensitiveType.OTP -> R.string.type_otp
     SensitiveType.PHONE -> R.string.type_phone
     SensitiveType.EMAIL -> R.string.type_email
@@ -53,6 +56,7 @@ fun SensitiveType.labelRes(): Int = when (this) {
     SensitiveType.BARCODE -> R.string.type_barcode
     SensitiveType.TRACKING_NUMBER -> R.string.type_tracking_number
     SensitiveType.MONEY -> R.string.type_money
+    SensitiveType.TRANSACTION_REF -> R.string.type_transaction_ref
     SensitiveType.MANUAL -> R.string.type_manual
 }
 
