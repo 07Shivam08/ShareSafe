@@ -9,12 +9,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import com.sharesafe.app.R
 import com.sharesafe.app.ui.components.CategoryDot
 import com.sharesafe.app.ui.components.NoticeBanner
 import com.sharesafe.app.ui.components.RowDivider
 import com.sharesafe.app.ui.components.SectionCard
+import com.sharesafe.app.ui.components.UiText
+import com.sharesafe.app.ui.components.labelRes
+import com.sharesafe.app.ui.components.resolve
 import com.sharesafe.app.ui.components.rememberWindowInfo
 import com.sharesafe.app.ui.theme.Spacing
 import com.sharesafe.app.ui.theme.color
@@ -60,7 +66,7 @@ data class BenchmarkUi(
     val running: Boolean = false,
     val progress: BenchmarkRunner.Progress? = null,
     val report: BenchmarkRunner.Report? = null,
-    val message: String? = null,
+    val message: UiText? = null,
 )
 
 @HiltViewModel
@@ -69,7 +75,8 @@ class BenchmarkViewModel @Inject constructor(private val runner: BenchmarkRunner
     val ui: StateFlow<BenchmarkUi> = _ui
     private var job: Job? = null
 
-    val defaultDirPath: String get() = "${runner.privateDir.absolutePath}\nor ${runner.defaultDir.absolutePath}"
+    val privateDirPath: String get() = runner.privateDir.absolutePath
+    val defaultDirPath: String get() = runner.defaultDir.absolutePath
 
     fun run(tree: Uri?) {
         if (job?.isActive == true) return
@@ -77,14 +84,18 @@ class BenchmarkViewModel @Inject constructor(private val runner: BenchmarkRunner
             _ui.value = BenchmarkUi(running = true)
             runCatching { runner.run(tree) { p -> _ui.update { it.copy(progress = p) } } }
                 .onSuccess { r -> _ui.update { it.copy(running = false, report = r, message = null) } }
-                .onFailure { e -> _ui.update { it.copy(running = false, message = e.message ?: "Benchmark failed") } }
+                .onFailure { e ->
+                    val msg = e.message?.let { m -> UiText.Raw(m) } ?: UiText.Res(R.string.benchmark_failed)
+                    _ui.update { it.copy(running = false, message = msg) }
+                }
         }
     }
 
     fun export() {
         val r = _ui.value.report ?: return
         viewModelScope.launch {
-            val msg = runCatching { "Saved to ${runner.exportCsv(r)}" }.getOrElse { "Export failed: ${it.message}" }
+            val msg = runCatching { UiText.Res(R.string.benchmark_saved_to, listOf(runner.exportCsv(r).toString())) }
+                .getOrElse { UiText.Res(R.string.benchmark_export_failed, listOf(it.message.toString())) }
             _ui.update { it.copy(message = msg) }
         }
     }
@@ -98,7 +109,7 @@ fun BenchmarkScreen(vm: BenchmarkViewModel, onBack: () -> Unit) {
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("Benchmark") }, navigationIcon = { IconButton(onClick = onBack) { Icon(AppIcons.Back, "Back") } })
+            TopAppBar(title = { Text(stringResource(R.string.benchmark_title)) }, navigationIcon = { IconButton(onClick = onBack) { Icon(AppIcons.Back, stringResource(R.string.cd_back)) } })
         },
     ) { padding ->
         val gutter = rememberWindowInfo().gutter
@@ -110,19 +121,18 @@ fun BenchmarkScreen(vm: BenchmarkViewModel, onBack: () -> Unit) {
             item {
                 Column {
                     Text(
-                        "Runs every labelled image (image + .json) through the full pipeline on this phone and reports " +
-                            "recall, precision, leak rate and time per stage.",
+                        stringResource(R.string.benchmark_intro),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(
-                        "Default folders",
+                        stringResource(R.string.benchmark_default_folders),
                         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                     )
                     // File paths look like code, so they can't be mistaken for the sentence above.
                     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            vm.defaultDirPath,
+                            stringResource(R.string.benchmark_default_dirs, vm.privateDirPath, vm.defaultDirPath),
                             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         )
@@ -131,8 +141,8 @@ fun BenchmarkScreen(vm: BenchmarkViewModel, onBack: () -> Unit) {
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = { vm.run(null) }, enabled = !ui.running, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Run default") }
-                    OutlinedButton(onClick = { folder.launch(null) }, enabled = !ui.running, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Choose folder") }
+                    Button(onClick = { vm.run(null) }, enabled = !ui.running, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(stringResource(R.string.benchmark_run_default)) }
+                    OutlinedButton(onClick = { folder.launch(null) }, enabled = !ui.running, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(stringResource(R.string.benchmark_choose_folder)) }
                 }
             }
             ui.progress?.takeIf { ui.running }?.let { p ->
@@ -146,11 +156,11 @@ fun BenchmarkScreen(vm: BenchmarkViewModel, onBack: () -> Unit) {
                     }
                 }
             }
-            ui.message?.let { item { NoticeBanner(it) } }
+            ui.message?.let { item { NoticeBanner(it.resolve()) } }
             ui.report?.let { r ->
-                item { SummaryCard("Tuning set (${r.tuning.images} images)", r.tuning) }
-                item { SummaryCard("Held-out set (${r.holdout.images} images)", r.holdout) }
-                item { Button(onClick = vm::export, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Export CSV to Downloads") } }
+                item { SummaryCard(pluralStringResource(R.plurals.benchmark_tuning_set, r.tuning.images, r.tuning.images), r.tuning) }
+                item { SummaryCard(pluralStringResource(R.plurals.benchmark_holdout_set, r.holdout.images, r.holdout.images), r.holdout) }
+                item { Button(onClick = vm::export, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.benchmark_export)) } }
             }
         }
     }
@@ -160,34 +170,34 @@ fun BenchmarkScreen(vm: BenchmarkViewModel, onBack: () -> Unit) {
 private fun SummaryCard(title: String, s: Summary) {
     fun pct(d: Double) = if (d.isNaN()) "–" else String.format(Locale.US, "%.1f%%", d * 100)
     SectionCard(title) {
-        if (s.images == 0) { Text("No images", style = MaterialTheme.typography.bodyMedium); return@SectionCard }
+        if (s.images == 0) { Text(stringResource(R.string.benchmark_no_images), style = MaterialTheme.typography.bodyMedium); return@SectionCard }
         val t = s.avgTimings
         val rows = listOf(
-            "Leak rate" to pct(s.leakRate),
-            "Recall" to pct(s.recall),
-            "Precision" to pct(s.precision),
-            "False masks / image" to (if (s.falseMasksPerImage.isNaN()) "–" else String.format(Locale.US, "%.2f", s.falseMasksPerImage)),
-            "Time / image" to "${t.totalMs} ms",
+            stringResource(R.string.benchmark_leak_rate) to pct(s.leakRate),
+            stringResource(R.string.benchmark_recall) to pct(s.recall),
+            stringResource(R.string.benchmark_precision) to pct(s.precision),
+            stringResource(R.string.benchmark_false_masks) to (if (s.falseMasksPerImage.isNaN()) "–" else String.format(Locale.US, "%.2f", s.falseMasksPerImage)),
+            stringResource(R.string.benchmark_time_per_image) to stringResource(R.string.benchmark_ms, t.totalMs),
         )
         rows.forEach { (k, v) -> MetricRow(k, v) }
         Text(
-            "OCR ${t.ocrMs} ms · entities ${t.entityMs} ms · rules ${t.detectorsMs} ms · faces/QR ${t.visualMs} ms",
+            stringResource(R.string.benchmark_stage_times, t.ocrMs, t.entityMs, t.detectorsMs, t.visualMs),
             style = MaterialTheme.typography.bodySmall.merge(MonoNumbers), color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 2.dp),
         )
 
         // Small table: category | recall | precision, numbers right-aligned in fixed columns.
         Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp)) {
-            Text("Category", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-            Text("Recall", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.End, modifier = Modifier.width(96.dp))
-            Text("Precision", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.End, modifier = Modifier.width(96.dp))
+            Text(stringResource(R.string.benchmark_category), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.benchmark_recall), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.End, modifier = Modifier.width(96.dp))
+            Text(stringResource(R.string.benchmark_precision), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.End, modifier = Modifier.width(96.dp))
         }
         RowDivider()
         s.perCategory.forEach { c ->
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 CategoryDot(c.category.color(), size = 8)
                 Spacer(Modifier.width(8.dp))
-                Text(c.category.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                Text(stringResource(c.category.labelRes()), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 Column(Modifier.width(96.dp), horizontalAlignment = Alignment.End) {
                     Text(pct(c.recall), style = MaterialTheme.typography.bodyMedium.merge(MonoNumbers))
                     Text("${c.found}/${c.labels}", style = MaterialTheme.typography.bodySmall.merge(MonoNumbers), color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -14,6 +14,7 @@ import com.sharesafe.app.data.ml.EntityEngine
 import com.sharesafe.app.data.ml.EntitySpan
 import com.sharesafe.app.data.ml.FaceEngine
 import com.sharesafe.app.data.ml.MlEngines
+import com.sharesafe.app.data.ml.ModelState
 import com.sharesafe.app.data.ml.OcrEngine
 import com.sharesafe.app.data.pipeline.RedactionPipeline
 import com.sharesafe.app.domain.MaskStyle
@@ -53,7 +54,7 @@ class PipelineInstrumentedTest {
     private val noEntities = object : EntityEngine {
         override val supported = false
         override suspend fun isReady() = false
-        override suspend fun prepare() = false
+        override suspend fun prepare() = ModelState.NOT_SUPPORTED
         override suspend fun annotate(text: String) = emptyList<EntitySpan>()
         override fun release() = Unit
     }

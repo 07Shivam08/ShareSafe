@@ -4,9 +4,11 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.util.LruCache
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sharesafe.app.R
 import com.sharesafe.app.data.history.HistoryRepository
 import com.sharesafe.app.data.image.ImageInfo
 import com.sharesafe.app.data.image.ImageStore
@@ -21,6 +23,7 @@ import com.sharesafe.app.domain.model.Category
 import com.sharesafe.app.domain.model.Detection
 import com.sharesafe.app.domain.model.Quad
 import com.sharesafe.app.domain.perf.PerformanceBudget
+import com.sharesafe.app.ui.components.UiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -45,13 +48,13 @@ data class ReviewItem(
     val status: ItemStatus = ItemStatus.COPYING,
     val stage: Stage = Stage.DECODING,
     val detections: List<Detection> = emptyList(),
-    val error: String? = null,
+    @StringRes val error: Int? = null,
     val totalMs: Long = 0,
 ) {
     val maskedCount get() = detections.count { it.masked }
 }
 
-enum class BusyOp(val label: String) { SHARING("Preparing safe copies…"), SAVING("Saving to gallery…") }
+enum class BusyOp(@StringRes val label: Int) { SHARING(R.string.review_busy_sharing), SAVING(R.string.review_busy_saving) }
 
 @Immutable
 data class ReviewUiState(
@@ -66,7 +69,7 @@ data class ReviewUiState(
 
 sealed interface ReviewEvent {
     data class Share(val intent: Intent) : ReviewEvent
-    data class Message(val text: String) : ReviewEvent
+    data class Message(val text: UiText) : ReviewEvent
     data object Finished : ReviewEvent
 }
 
@@ -108,7 +111,7 @@ class ReviewViewModel @Inject constructor(
             val files = uris.mapIndexed { i, uri ->
                 val f = images.copyToCache(uri)
                 updateItem(keys[i]) {
-                    if (f == null) it.copy(status = ItemStatus.FAILED, error = "Couldn't read this image")
+                    if (f == null) it.copy(status = ItemStatus.FAILED, error = R.string.review_read_failed)
                     else it.copy(source = f, info = images.info(f), status = ItemStatus.ANALYZING)
                 }
                 f
@@ -130,8 +133,7 @@ class ReviewViewModel @Inject constructor(
                     updateItem(key) {
                         it.copy(
                             status = if (it.info != null) ItemStatus.READY else ItemStatus.FAILED,
-                            error = if (e is OutOfMemoryError) "Not enough memory to scan this image. Mark sensitive parts by hand."
-                            else "Automatic scan failed. Mark sensitive parts by hand.",
+                            error = if (e is OutOfMemoryError) R.string.review_scan_oom else R.string.review_scan_failed,
                         )
                     }
                 }
@@ -187,7 +189,7 @@ class ReviewViewModel @Inject constructor(
             reduced = reduced || r.downscaled
             out += item to r.file
         }
-        if (reduced) events.send(ReviewEvent.Message("A very large photo was reduced in size to fit this phone's memory."))
+        if (reduced) events.send(ReviewEvent.Message(UiText.Res(R.string.review_downscaled)))
         return out
     }
 
@@ -201,7 +203,7 @@ class ReviewViewModel @Inject constructor(
 
     fun share() = runOutput(BusyOp.SHARING) {
         val rendered = renderAll()
-        if (rendered.isEmpty()) { events.send(ReviewEvent.Message("Nothing to share yet")); return@runOutput }
+        if (rendered.isEmpty()) { events.send(ReviewEvent.Message(UiText.Res(R.string.review_nothing_to_share))); return@runOutput }
         pendingOutputs = rendered.map { it.second }
         recordHistory(rendered)
         events.send(ReviewEvent.Share(ShareHelper.shareIntent(context, pendingOutputs)))
@@ -212,7 +214,7 @@ class ReviewViewModel @Inject constructor(
         var ok = 0
         for ((_, f) in rendered) if (images.saveToGallery(f) != null) ok++
         recordHistory(rendered)
-        events.send(ReviewEvent.Message(if (ok > 0) "Saved $ok ${if (ok == 1) "image" else "images"} to Pictures/ShareSafe" else "Couldn't save"))
+        events.send(ReviewEvent.Message(if (ok > 0) UiText.Plural(R.plurals.review_saved, ok) else UiText.Res(R.string.review_save_failed)))
     }
 
     private fun runOutput(op: BusyOp, block: suspend () -> Unit) {
@@ -224,11 +226,11 @@ class ReviewViewModel @Inject constructor(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: OutOfMemoryError) {
-                events.send(ReviewEvent.Message("Not enough memory to create the image. Close other apps and try again."))
+                events.send(ReviewEvent.Message(UiText.Res(R.string.review_render_oom)))
             } catch (_: OutputTooLargeException) {
-                events.send(ReviewEvent.Message("This image is too large for this phone."))
+                events.send(ReviewEvent.Message(UiText.Res(R.string.review_too_large)))
             } catch (_: Exception) {
-                events.send(ReviewEvent.Message("Something went wrong. Nothing was shared."))
+                events.send(ReviewEvent.Message(UiText.Res(R.string.review_output_failed)))
             } finally {
                 _state.update { it.copy(busy = null) }
             }

@@ -27,7 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.sharesafe.app.R
 import com.sharesafe.app.ui.theme.Spacing
 
 /*
@@ -161,7 +163,7 @@ fun NoticeBanner(text: String, modifier: Modifier = Modifier, icon: ImageVector 
             Spacer(Modifier.width(10.dp))
             Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
             if (onClose != null) {
-                IconButton(onClick = onClose, modifier = Modifier.size(40.dp)) { Icon(AppIcons.Close, "Close notice", Modifier.size(18.dp)) }
+                IconButton(onClick = onClose, modifier = Modifier.size(40.dp)) { Icon(AppIcons.Close, stringResource(R.string.cd_close_notice), Modifier.size(18.dp)) }
             }
         }
     }

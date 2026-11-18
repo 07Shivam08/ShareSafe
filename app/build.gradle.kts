@@ -88,6 +88,8 @@ ksp {
 }
 
 dependencies {
+    implementation(project(":core:domain"))
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
@@ -121,10 +123,7 @@ dependencies {
     implementation(libs.mlkit.barcode.scanning)
     "standardImplementation"(libs.mlkit.entity.extraction)
 
-    testImplementation(libs.junit)
-    testImplementation(libs.kotlinx.coroutines.test)
-    testImplementation(libs.turbine)
-
+    // Unit tests live in :core:domain (pure JVM). The app module keeps on-device tests only.
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
 }
@@ -153,5 +152,39 @@ androidComponents {
             mergedManifest.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.MERGED_MANIFEST))
         }
         tasks.matching { it.name == "assemble$variantName" }.configureEach { finalizedBy(checkTask) }
+    }
+}
+
+// Release guard: ML Kit creates its *Registrar classes by reflection. If R8 ever strips their
+// constructors again, every ML Kit client silently fails in release only (debug + unit tests pass).
+// R8's usage.txt lists everything it removed; fail the build if a registrar constructor is in it.
+abstract class CheckMlKitKeptTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val usageReport: RegularFileProperty
+
+    @TaskAction
+    fun check() {
+        var owner = ""
+        val stripped = mutableListOf<String>()
+        usageReport.get().asFile.forEachLine { line ->
+            if (!line.startsWith(" ")) owner = line.trimEnd(':')
+            else if (owner.endsWith("Registrar") && line.trim() == "public void <init>()") stripped += owner
+        }
+        if (stripped.isNotEmpty()) {
+            throw GradleException("R8 removed ML Kit registrar constructors (see proguard-rules.pro): $stripped")
+        }
+        logger.lifecycle("OK: ML Kit registrars kept by R8")
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val variantName = variant.name.replaceFirstChar { it.uppercase() }
+        val checkTask = tasks.register<CheckMlKitKeptTask>("check${variantName}MlKitKept") {
+            usageReport.set(layout.buildDirectory.file("outputs/mapping/${variant.name}/usage.txt"))
+            dependsOn("minify${variantName}WithR8")
+        }
+        tasks.matching { it.name == "minify${variantName}WithR8" }.configureEach { finalizedBy(checkTask) }
     }
 }

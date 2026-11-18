@@ -15,7 +15,7 @@ import javax.inject.Singleton
 class NoEntityEngine @Inject constructor() : EntityEngine {
     override val supported = false
     override suspend fun isReady() = false
-    override suspend fun prepare() = false
+    override suspend fun prepare() = ModelState.NOT_SUPPORTED
     override suspend fun annotate(text: String): List<EntitySpan> = emptyList()
     override fun release() = Unit
 }

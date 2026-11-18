@@ -49,6 +49,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
@@ -56,10 +58,12 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sharesafe.app.BuildConfig
 import com.sharesafe.app.data.history.HistoryEntity
 import com.sharesafe.app.data.history.HistoryRepository
+import com.sharesafe.app.R
 import com.sharesafe.app.data.ml.ModelState
 import com.sharesafe.app.domain.perf.DeviceTier
 import com.sharesafe.app.ui.AppViewModel
@@ -82,6 +86,11 @@ fun HomeScreen(
 ) {
     val history by vm.history.collectAsStateWithLifecycle()
     val model by vm.modelState.collectAsStateWithLifecycle()
+    // Each time home is shown, quietly retry a model download that failed or had no internet.
+    LifecycleStartEffect(Unit) {
+        vm.prepareModels()
+        onStopOrDispose { }
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { uris ->
         if (uris.isNotEmpty()) onImagesPicked(uris)
     }
@@ -94,12 +103,12 @@ fun HomeScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(AppIcons.Shield, null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(8.dp))
-                        Text("ShareSafe")
+                        Text(stringResource(R.string.app_name))
                     }
                 },
                 actions = {
-                    IconButton(onClick = onHistory) { Icon(AppIcons.History, "History") }
-                    IconButton(onClick = onSettings) { Icon(AppIcons.Settings, "Settings") }
+                    IconButton(onClick = onHistory) { Icon(AppIcons.History, stringResource(R.string.cd_history)) }
+                    IconButton(onClick = onSettings) { Icon(AppIcons.Settings, stringResource(R.string.cd_settings)) }
                 },
             )
         },
@@ -122,9 +131,9 @@ fun HomeScreen(
             if (history.isNotEmpty()) {
                 item {
                     Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Recent", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                        Text(stringResource(R.string.home_recent), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
                         // Offset by the button's own inner padding so its text lines up with the right edge.
-                        TextButton(onClick = onHistory, modifier = Modifier.offset(x = 12.dp)) { Text("See all") }
+                        TextButton(onClick = onHistory, modifier = Modifier.offset(x = 12.dp)) { Text(stringResource(R.string.home_see_all)) }
                     }
                 }
                 item { RecentRow(history.take(10), onHistoryItem) }
@@ -144,17 +153,17 @@ private fun Hero(onPick: () -> Unit) {
             .padding(Spacing.Card),
     ) {
         Column {
-            Text("Hide what matters\nbefore you share.", style = MaterialTheme.typography.headlineMedium, color = c.onPrimaryContainer)
+            Text(stringResource(R.string.home_hero_title), style = MaterialTheme.typography.headlineMedium, color = c.onPrimaryContainer)
             Spacer(Modifier.height(8.dp))
             Text(
-                "Card and account numbers, IDs, OTPs, phone numbers, addresses, faces and payment QR codes: found and covered on your phone.",
+                stringResource(R.string.home_hero_body),
                 style = MaterialTheme.typography.bodyMedium, color = c.onPrimaryContainer.copy(alpha = 0.8f),
             )
             Spacer(Modifier.height(20.dp))
             Button(onClick = onPick, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                 Icon(AppIcons.Photo, null, Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Choose screenshots")
+                Text(stringResource(R.string.home_choose_screenshots))
             }
         }
     }
@@ -162,12 +171,12 @@ private fun Hero(onPick: () -> Unit) {
 
 @Composable
 private fun HowItWorks() {
-    SectionCard("Fastest way: from any app", "No need to open ShareSafe first.") {
+    SectionCard(stringResource(R.string.home_how_title), stringResource(R.string.home_how_hint)) {
         Column(Modifier.padding(top = 4.dp, bottom = 10.dp)) {
             listOf(
-                "Take a screenshot or open a photo",
-                "Tap Share and pick \"Redact with ShareSafe\"",
-                "Check the boxes, then tap Share safely",
+                R.string.home_how_step_1,
+                R.string.home_how_step_2,
+                R.string.home_how_step_3,
             ).forEachIndexed { i, s ->
                 // Badge and first text line share one 24dp line, so wrapped lines stay aligned to the text.
                 Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
@@ -176,7 +185,7 @@ private fun HowItWorks() {
                         contentAlignment = Alignment.Center,
                     ) { Text("${i + 1}", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelMedium) }
                     Spacer(Modifier.width(12.dp))
-                    Text(s, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Text(stringResource(s), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -192,23 +201,33 @@ private fun ModelCard(state: ModelState, onPrepare: () -> Unit) {
         Row(Modifier.padding(horizontal = Spacing.Card, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    when (state) {
-                        ModelState.DOWNLOADING -> "Preparing offline models…"
-                        ModelState.FAILED -> "Couldn't prepare the address model"
-                        else -> "One-time setup"
-                    },
+                    stringResource(
+                        when (state) {
+                            ModelState.DOWNLOADING -> R.string.model_title_downloading
+                            ModelState.OFFLINE -> R.string.model_title_offline
+                            ModelState.FAILED -> R.string.model_title_failed
+                            else -> R.string.model_title_setup
+                        },
+                    ),
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
-                    if (state == ModelState.FAILED) "Everything else works. Check your connection and retry."
-                    else "Downloads a small language model once so addresses can be found. Your images never leave the phone.",
+                    stringResource(
+                        when (state) {
+                            ModelState.OFFLINE -> R.string.model_body_offline
+                            ModelState.FAILED -> R.string.model_body_failed
+                            else -> R.string.model_body_downloading
+                        },
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
             Spacer(Modifier.width(16.dp))
             if (state == ModelState.DOWNLOADING) CircularProgressIndicator(Modifier.size(28.dp))
-            else Button(onClick = onPrepare) { Text(if (state == ModelState.FAILED) "Retry" else "Prepare") }
+            else Button(onClick = onPrepare) {
+                Text(stringResource(if (state == ModelState.NOT_DOWNLOADED) R.string.action_download else R.string.action_retry))
+            }
         }
     }
 }
@@ -220,16 +239,16 @@ private fun PrivacyRow(tier: DeviceTier) {
     // running off the screen edge.
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val chips = buildList {
-            add("100% on-device")
-            add("No uploads, no accounts")
-            add("Location data removed")
-            add("Solid masks, never blur")
-            if (BuildConfig.AIRGAPPED) add("No internet permission")
+            add(R.string.home_chip_on_device)
+            add(R.string.home_chip_no_uploads)
+            add(R.string.home_chip_location_removed)
+            add(R.string.home_chip_solid_masks)
+            if (BuildConfig.AIRGAPPED) add(R.string.home_chip_no_internet)
             add(
                 when (tier) {
-                    DeviceTier.LOW -> "Light mode for this phone"
-                    DeviceTier.MID -> "Balanced mode"
-                    DeviceTier.HIGH -> "Full-speed mode"
+                    DeviceTier.LOW -> R.string.home_chip_mode_low
+                    DeviceTier.MID -> R.string.home_chip_mode_mid
+                    DeviceTier.HIGH -> R.string.home_chip_mode_high
                 },
             )
         }
@@ -238,7 +257,7 @@ private fun PrivacyRow(tier: DeviceTier) {
                 Row(Modifier.padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(AppIcons.Check, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(6.dp))
-                    Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -263,7 +282,7 @@ private fun RecentRow(entries: List<HistoryEntity>, onOpen: (Long) -> Unit) {
                     thumb?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                 }
                 Text(
-                    "$total hidden", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    pluralStringResource(R.plurals.home_recent_hidden, total, total), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),
                 )

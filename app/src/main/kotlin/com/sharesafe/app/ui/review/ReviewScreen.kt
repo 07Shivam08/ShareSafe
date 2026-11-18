@@ -63,9 +63,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sharesafe.app.R
 import com.sharesafe.app.domain.model.Category
 import com.sharesafe.app.domain.model.Confidence
 import com.sharesafe.app.domain.model.Detection
@@ -76,6 +80,8 @@ import com.sharesafe.app.ui.components.CategoryDot
 import com.sharesafe.app.ui.components.NoticeBanner
 import com.sharesafe.app.ui.components.StatusPill
 import com.sharesafe.app.ui.components.WindowInfo
+import com.sharesafe.app.ui.components.labelRes
+import com.sharesafe.app.ui.components.resolve
 import com.sharesafe.app.ui.components.rememberWindowInfo
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -115,15 +121,18 @@ fun ReviewScreen(
     val shareLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         vm.onShareSheetClosed()
     }
+    // Snackbars are shown from coroutines, so their text is looked up here, not inside them.
+    val storageMessage = stringResource(R.string.review_storage_permission)
+    val resources = LocalResources.current
     val storagePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) vm.save() else scope.launch { snackbar.showSnackbar("Storage permission is needed to save on this Android version") }
+        if (granted) vm.save() else scope.launch { snackbar.showSnackbar(storageMessage) }
     }
 
     LaunchedEffect(Unit) {
         vm.eventFlow.collect { e ->
             when (e) {
                 is ReviewEvent.Share -> shareLauncher.launch(e.intent)
-                is ReviewEvent.Message -> snackbar.showSnackbar(e.text)
+                is ReviewEvent.Message -> snackbar.showSnackbar(e.text.resolve(resources))
                 ReviewEvent.Finished -> onFinished()
             }
         }
@@ -142,7 +151,7 @@ fun ReviewScreen(
             drawMode = drawMode,
             onDrawMode = { drawMode = it },
             enabled = state.allReady && state.busy == null,
-            busyLabel = state.busy?.label,
+            busyLabel = state.busy?.let { stringResource(it.label) },
             onShare = vm::share,
             onSave = {
                 if (android.os.Build.VERSION.SDK_INT < 29) storagePermission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
@@ -153,8 +162,7 @@ fun ReviewScreen(
     val notice: @Composable (Modifier) -> Unit = { m ->
         if (state.entityModelMissing && !noticeClosed) {
             NoticeBanner(
-                if (compact) "Address detection is still getting ready." else
-                    "Address detection is getting ready. Card, account, ID, OTP, phone and email checks already work.",
+                stringResource(if (compact) R.string.review_notice_short else R.string.review_notice_long),
                 modifier = m,
                 onClose = { noticeClosed = true },
             )
@@ -188,16 +196,16 @@ fun ReviewScreen(
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-                navigationIcon = { IconButton(onClick = onClose) { Icon(AppIcons.Close, "Close") } },
+                navigationIcon = { IconButton(onClick = onClose) { Icon(AppIcons.Close, stringResource(R.string.cd_close)) } },
                 title = {
                     Column {
-                        Text("Review", style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(R.string.review_title), style = MaterialTheme.typography.titleLarge)
                         Text(
                             when {
-                                !state.allDone -> "Scanning on your phone…"
-                                !state.allReady -> "Couldn't open the image"
-                                totalMasked == 0 -> "Nothing sensitive found"
-                                else -> "$totalMasked ${if (totalMasked == 1) "item" else "items"} hidden"
+                                !state.allDone -> stringResource(R.string.review_scanning)
+                                !state.allReady -> stringResource(R.string.review_open_failed)
+                                totalMasked == 0 -> stringResource(R.string.review_nothing_found)
+                                else -> pluralStringResource(R.plurals.review_items_hidden, totalMasked, totalMasked)
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -207,7 +215,7 @@ fun ReviewScreen(
                 actions = {
                     if (state.items.size > 1) {
                         Text(
-                            "${pager.currentPage + 1} / ${state.items.size}",
+                            stringResource(R.string.review_page_counter, pager.currentPage + 1, state.items.size),
                             style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.padding(end = 16.dp),
                         )
@@ -320,7 +328,7 @@ private fun ReviewPage(
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.inversePrimary)
                     Spacer(Modifier.width(10.dp))
-                    Text(item.stage.label, color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(item.stage.labelRes()), color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -331,7 +339,7 @@ private fun ReviewPage(
                 modifier = Modifier.align(Alignment.TopCenter).padding(12.dp),
             ) {
                 Text(
-                    item.error ?: "Couldn't open this image",
+                    stringResource(item.error ?: R.string.review_image_open_failed),
                     color = MaterialTheme.colorScheme.onErrorContainer,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(12.dp),
@@ -354,7 +362,7 @@ private fun CategoryChips(all: List<Detection>, onSet: (Category, Boolean) -> Un
             FilterChip(
                 selected = allMasked,
                 onClick = { onSet(cat, !allMasked) },
-                label = { Text("${cat.label} · ${ds.size}") },
+                label = { Text(stringResource(R.string.review_category_chip, stringResource(cat.labelRes()), ds.size)) },
                 leadingIcon = { CategoryDot(cat.color()) },
                 trailingIcon = {
                     Icon(if (allMasked) AppIcons.VisibilityOff else AppIcons.Visibility, null, Modifier.size(16.dp))
@@ -394,19 +402,19 @@ private fun ReviewControls(
                 SegmentedButton(
                     selected = !drawMode, onClick = { onDrawMode(false) },
                     shape = SegmentedButtonDefaults.itemShape(0, 2),
-                    label = { Text("Hide / show", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(stringResource(R.string.review_mode_hide_show), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
                 SegmentedButton(
                     selected = drawMode, onClick = { onDrawMode(true) },
                     shape = SegmentedButtonDefaults.itemShape(1, 2),
                     icon = { Icon(AppIcons.Edit, null, Modifier.size(18.dp)) },
-                    label = { Text("Draw box", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(stringResource(R.string.review_mode_draw), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
             }
             Spacer(Modifier.height(12.dp))
         } else if (drawMode) {
             Text(
-                "Drag on the image to draw a box",
+                stringResource(R.string.review_draw_hint),
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp),
             )
@@ -420,12 +428,12 @@ private fun ReviewControls(
         Row(verticalAlignment = Alignment.CenterVertically) {
             val side = if (compact) 48.dp else 56.dp
             FilledTonalIconButton(onClick = onSave, enabled = enabled, modifier = Modifier.size(side)) {
-                Icon(AppIcons.Download, "Save to gallery")
+                Icon(AppIcons.Download, stringResource(R.string.cd_save_to_gallery))
             }
             if (compact) {
                 Spacer(Modifier.width(8.dp))
                 FilledTonalIconToggleButton(checked = drawMode, onCheckedChange = onDrawMode, modifier = Modifier.size(side)) {
-                    Icon(AppIcons.Edit, "Draw box")
+                    Icon(AppIcons.Edit, stringResource(R.string.cd_draw_box))
                 }
             }
             Spacer(Modifier.width(if (compact) 8.dp else 12.dp))
@@ -437,7 +445,7 @@ private fun ReviewControls(
             ) {
                 Icon(AppIcons.Share, null, Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
-                Text("Share safely", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.review_share_safely), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -449,31 +457,32 @@ private fun DetailsSheet(d: Detection, showText: Boolean, onToggle: () -> Unit, 
         Row(verticalAlignment = Alignment.CenterVertically) {
             CategoryDot(d.category.color(), size = 14)
             Spacer(Modifier.width(10.dp))
-            Text(d.type.label, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            StatusPill(if (d.masked) "Hidden" else "Visible", positive = d.masked)
+            Text(stringResource(d.type.labelRes()), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            StatusPill(stringResource(if (d.masked) R.string.review_status_hidden else R.string.review_status_visible), positive = d.masked)
         }
         Spacer(Modifier.height(16.dp))
-        Text("Why it was found", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text(stringResource(R.string.review_why_found), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         d.reasons.forEach { BulletText(it, Modifier.padding(top = 4.dp)) }
         if (d.confidence == Confidence.UNCERTAIN) {
             Text(
-                "Uncertain: hidden to be safe. Tap below to show it if it isn't sensitive.",
+                stringResource(R.string.review_uncertain),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
-        if (showText && d.text != null) {
+        val found = d.text
+        if (showText && found != null) {
             Spacer(Modifier.height(16.dp))
-            Text("Detected text (only on this screen)", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            Text(peek(d.text), style = MaterialTheme.typography.bodyMedium.merge(MonoNumbers), modifier = Modifier.padding(top = 4.dp))
+            Text(stringResource(R.string.review_detected_text), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(peek(found), style = MaterialTheme.typography.bodyMedium.merge(MonoNumbers), modifier = Modifier.padding(top = 4.dp))
         }
         Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = onToggle, modifier = Modifier.weight(1f)) {
-                Text(if (d.masked) "Show this item" else "Hide this item")
+                Text(stringResource(if (d.masked) R.string.review_show_item else R.string.review_hide_item))
             }
             if (onRemove != null) {
-                OutlinedButton(onClick = onRemove) { Text("Remove box") }
+                OutlinedButton(onClick = onRemove) { Text(stringResource(R.string.review_remove_box)) }
             }
         }
     }

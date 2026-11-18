@@ -116,7 +116,7 @@ class BenchmarkRunner @Inject constructor(
 
     private fun parseLabels(json: String): Triple<String, Boolean, List<LabelItem>> {
         // Labels made with Windows tools often start with a UTF-8 byte-order mark; JSONObject rejects it.
-        val o = JSONObject(json.removePrefix("﻿"))
+        val o = JSONObject(json.removePrefix("\uFEFF"))
         val items = o.optJSONArray("items")
         val labels = (0 until (items?.length() ?: 0)).mapNotNull { i ->
             val it = items!!.getJSONObject(i)

@@ -1,11 +1,11 @@
 # ShareSafe: rules for Claude
 - Read docs/PRD.md before any work. Only do the phase I name.
 - Kotlin + Jetpack Compose + Hilt + Room + ML Kit. Ask before adding any other big library.
-- Everything in domain/ stays plain Kotlin (no android.* imports) and is unit-tested.
+- Everything in domain/ (module :core:domain) stays plain Kotlin (no android.* imports) and is unit-tested.
 - Tests first for every detector and for TextIndex.
 - Privacy rules: never upload images, never add analytics/crash SDKs, never keep the original image.
 - Masks are solid fills. Never use blur or pixelation as a mask.
-- After a change: ./gradlew testStandardDebugUnitTest, then ./gradlew installStandardDebug, then check
+- After a change: ./gradlew :core:domain:test, then ./gradlew installStandardDebug, then check
   `adb logcat -d | grep -i -E "sharesafe|AndroidRuntime"` for crashes.
 - Detection runs on Dispatchers.Default, never on the main thread.
 - Never commit real personal data. Test images use fake data only.

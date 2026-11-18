@@ -15,3 +15,6 @@
 *.jks
 # Test-set images are generated; commit only small fixtures you need.
 /tools/testset/out/
+
+# Build output of every module (app, core/domain, …)
+build/

@@ -1,6 +1,14 @@
 package com.sharesafe.app.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
@@ -36,4 +44,18 @@ data class WindowInfo(val widthDp: Int, val heightDp: Int) {
 fun rememberWindowInfo(): WindowInfo {
     val c = LocalConfiguration.current
     return remember(c.screenWidthDp, c.screenHeightDp) { WindowInfo(c.screenWidthDp, c.screenHeightDp) }
+}
+
+/**
+ * Translucent band behind the system navigation bar. With 3-button navigation, content that
+ * scrolls under the buttons otherwise looks like it overlaps them.
+ */
+@Composable
+fun NavBarScrim(modifier: Modifier = Modifier) {
+    Spacer(
+        modifier
+            .fillMaxWidth()
+            .windowInsetsBottomHeight(WindowInsets.navigationBars)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)),
+    )
 }

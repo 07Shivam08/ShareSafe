@@ -39,7 +39,32 @@ decode (memory-capped) → OCR (ML Kit, bundled) → TextIndex (text ↔ pixel b
 | Passport / ID | near "Passport", "ID No", "Document No"… |
 | Email / phone | regex fallbacks (so the airgapped build still finds them) |
 
-`domain/` is plain Kotlin with 180+ unit tests (`./gradlew testStandardDebugUnitTest`).
+All detection rules live in the `:core:domain` module: plain Kotlin with no Android dependency and
+205 unit tests (`./gradlew :core:domain:test`, a few seconds on the JVM).
+
+## Project structure
+```
+core/domain/            pure Kotlin module (the compiler forbids android.* here)
+  detectors/            one class per rule (Luhn, IBAN, Aadhaar, OTP, …) + DetectorRegistry
+  text/                 TextIndex (OCR lines → char offsets → word boxes), KeywordProximity
+  model/ perf/ bench/   Detection types, PerformanceBudget (4/6/8 GB tiers), benchmark metrics
+  DetectionMerger, Policy
+app/
+  data/                 Android side: ML Kit engines, image decode/mask/encode, Room history,
+                        DataStore settings, sharing. Flavour-specific engines in src/standard, src/airgapped
+  di/                   Hilt modules
+  ui/navigation/        Screen (destinations), NavState (back stack), AppRoot (host)
+  ui/<feature>/         home, review, history, settings, onboarding, benchmark: screen + ViewModel
+  ui/components/        shared building blocks, icons, adaptive layout, enum labels
+  ui/theme/             colours, type scale, spacing
+  res/values/strings.xml  every visible text (translatable)
+```
+
+### The address model: nothing to set up
+The standard build uses Google's free on-device ML Kit entity model for street addresses. The app
+downloads it by itself on first launch (a few MB, once); you never pick or add a model. Without
+internet, everything except addresses still works, and the app retries on its own. The airgapped
+build has no internet permission and skips it.
 
 ## Results (fill in with real runs)
 Generate the fake test set, push it to the phone, then Settings → Benchmark → Run → Export CSV.

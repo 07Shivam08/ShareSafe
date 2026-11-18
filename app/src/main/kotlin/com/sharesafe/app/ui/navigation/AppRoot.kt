@@ -1,6 +1,5 @@
-package com.sharesafe.app.ui
+package com.sharesafe.app.ui.navigation
 
-import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -12,12 +11,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.sharesafe.app.ui.components.NavBarScrim
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sharesafe.app.ui.AppViewModel
 import com.sharesafe.app.ui.benchmark.BenchmarkScreen
 import com.sharesafe.app.ui.benchmark.BenchmarkViewModel
 import com.sharesafe.app.ui.history.HistoryDetailScreen
@@ -28,27 +28,6 @@ import com.sharesafe.app.ui.review.ReviewScreen
 import com.sharesafe.app.ui.review.ReviewViewModel
 import com.sharesafe.app.ui.settings.SettingsScreen
 
-sealed interface Screen {
-    data object Home : Screen
-    data class Review(val session: String, val uris: List<Uri>, val fromShare: Boolean) : Screen
-    data object Settings : Screen
-    data object History : Screen
-    data class HistoryDetail(val id: Long) : Screen
-    data object Benchmark : Screen
-}
-
-/**
- * Tiny back stack instead of a navigation library: six screens don't need one, and it keeps the
- * APK and startup lighter. Lives in a ViewModel so it survives rotation.
- */
-class NavState : ViewModel() {
-    val stack = mutableStateListOf<Screen>()
-    fun init(start: Screen) { if (stack.isEmpty()) stack += start }
-    fun push(s: Screen) { stack += s }
-    fun pop(): Boolean = if (stack.size > 1) { stack.removeAt(stack.lastIndex); true } else false
-    fun replaceAll(s: Screen) { stack.clear(); stack += s }
-}
-
 @Composable
 fun AppRoot(start: Screen, onExit: () -> Unit) {
     val nav: NavState = viewModel()
@@ -57,7 +36,7 @@ fun AppRoot(start: Screen, onExit: () -> Unit) {
     val settings by app.settings.collectAsStateWithLifecycle()
     val s = settings ?: return // first frame: DataStore not read yet (a few ms)
 
-    val current = nav.stack.lastOrNull() ?: return
+    val current = nav.current ?: return
     val launchedFromShare = start is Screen.Review
 
     // Onboarding only for people who open the app itself, never in the middle of a share.
@@ -106,6 +85,10 @@ fun AppRoot(start: Screen, onExit: () -> Unit) {
                 Screen.History -> HistoryScreen(app, onBack = { back() }, onOpen = { nav.push(Screen.HistoryDetail(it)) })
                 is Screen.HistoryDetail -> HistoryDetailScreen(app, screen.id, onBack = { back() })
                 Screen.Benchmark -> BenchmarkScreen(hiltViewModel<BenchmarkViewModel>(), onBack = { back() })
+            }
+            // Scrolling screens: shade the strip behind the system navigation buttons.
+            if (screen.scrollsUnderNavBar) {
+                NavBarScrim(Modifier.align(Alignment.BottomCenter))
             }
         }
     }

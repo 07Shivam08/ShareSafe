@@ -14,6 +14,7 @@ import com.sharesafe.app.domain.model.Category
 import com.sharesafe.app.domain.perf.DeviceSpecs
 import com.sharesafe.app.domain.perf.PerformanceBudget
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -40,19 +41,23 @@ class AppViewModel @Inject constructor(
 
     private val _model = MutableStateFlow(if (ml.entities.supported) ModelState.NOT_DOWNLOADED else ModelState.NOT_SUPPORTED)
     val modelState: StateFlow<ModelState> = _model
+    // Declared before init{} on purpose: properties initialise in order, so a later "= null" would wipe the job.
+    private var prepareJob: Job? = null
 
     init {
-        viewModelScope.launch {
-            if (ml.entities.supported && ml.entities.isReady()) _model.value = ModelState.READY
-        }
+        // The address model is fetched automatically on first launch (PRD FR3): nobody has to find,
+        // pick or "connect" a model. The Retry button only appears if this fails.
+        prepareModels()
     }
 
-    /** One-time "Preparing offline models…" step (PRD FR3). Safe to call repeatedly. */
+    /** One-time "Preparing offline models…" step. Safe to call repeatedly. */
     fun prepareModels() {
-        if (!ml.entities.supported || _model.value == ModelState.DOWNLOADING || _model.value == ModelState.READY) return
-        _model.value = ModelState.DOWNLOADING
-        viewModelScope.launch {
-            _model.value = if (ml.entities.prepare()) ModelState.READY else ModelState.FAILED
+        if (!ml.entities.supported || prepareJob?.isActive == true || _model.value == ModelState.READY) return
+        prepareJob = viewModelScope.launch {
+            // Check first so the home screen doesn't flash "Preparing…" when the model is already there.
+            if (ml.entities.isReady()) { _model.value = ModelState.READY; return@launch }
+            _model.value = ModelState.DOWNLOADING
+            _model.value = ml.entities.prepare()
             ml.entities.release()
         }
     }

@@ -21,3 +21,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "ShareSafe"
 include(":app")
+include(":core:domain")

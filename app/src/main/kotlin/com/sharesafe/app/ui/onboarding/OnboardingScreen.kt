@@ -1,5 +1,6 @@
 package com.sharesafe.app.ui.onboarding
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,27 +34,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.sharesafe.app.R
 import com.sharesafe.app.ui.components.AppIcons
 import com.sharesafe.app.ui.components.rememberWindowInfo
 import kotlinx.coroutines.launch
 
-private data class Page(val icon: ImageVector, val title: String, val body: String)
+private data class Page(val icon: ImageVector, @StringRes val title: Int, @StringRes val body: Int)
 
 private val pages = listOf(
-    Page(
-        AppIcons.Shield, "Share screenshots without oversharing",
-        "ShareSafe finds card and account numbers, IDs, one-time codes, phone numbers, addresses, faces and payment QR codes, and covers them with solid boxes.",
-    ),
-    Page(
-        AppIcons.Share, "It lives in your share menu",
-        "Screenshot → Share → \"Redact with ShareSafe\" → check the boxes → Share safely. It goes on to WhatsApp or wherever you were sending it.",
-    ),
-    Page(
-        AppIcons.VisibilityOff, "Nothing leaves your phone",
-        "All detection runs on the device. No accounts, no analytics, no uploads. Location and other hidden photo data are removed, and originals are never kept.",
-    ),
+    Page(AppIcons.Shield, R.string.onboarding_what_title, R.string.onboarding_what_body),
+    Page(AppIcons.Share, R.string.onboarding_how_title, R.string.onboarding_how_body),
+    Page(AppIcons.VisibilityOff, R.string.onboarding_privacy_title, R.string.onboarding_privacy_body),
 )
 
 /** PRD Phase 9: three screens — what it does, how to share to it, the privacy promise. */
@@ -66,7 +60,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).safeDrawingPadding(), contentAlignment = Alignment.Center) {
     Column(Modifier.fillMaxHeight().widthIn(max = 560.dp).padding(horizontal = 24.dp, vertical = if (window.short) 8.dp else 24.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = onDone) { Text("Skip") }
+            TextButton(onClick = onDone) { Text(stringResource(R.string.onboarding_skip)) }
         }
         HorizontalPager(pager, Modifier.weight(1f)) { i ->
             val p = pages[i]
@@ -82,9 +76,9 @@ fun OnboardingScreen(onDone: () -> Unit) {
                     badge(88)
                     Spacer(Modifier.width(24.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(p.title, style = MaterialTheme.typography.headlineSmall)
+                        Text(stringResource(p.title), style = MaterialTheme.typography.headlineSmall)
                         Spacer(Modifier.height(8.dp))
-                        Text(p.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(p.body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             } else {
@@ -95,9 +89,9 @@ fun OnboardingScreen(onDone: () -> Unit) {
                 ) {
                     badge(if (window.heightDp < 640) 104 else 140)
                     Spacer(Modifier.height(if (window.heightDp < 640) 24.dp else 40.dp))
-                    Text(p.title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+                    Text(stringResource(p.title), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(16.dp))
-                    Text(p.body, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(p.body), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -112,7 +106,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
         Button(
             onClick = { if (pager.currentPage == pages.lastIndex) onDone() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } },
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-        ) { Text(if (pager.currentPage == pages.lastIndex) "Get started" else "Next") }
+        ) { Text(stringResource(if (pager.currentPage == pages.lastIndex) R.string.onboarding_get_started else R.string.onboarding_next)) }
     }
     }
 }

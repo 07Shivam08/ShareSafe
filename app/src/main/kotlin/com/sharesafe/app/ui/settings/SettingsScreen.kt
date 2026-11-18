@@ -1,5 +1,6 @@
 package com.sharesafe.app.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -29,10 +30,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sharesafe.app.BuildConfig
+import com.sharesafe.app.R
 import com.sharesafe.app.data.ml.ModelState
 import com.sharesafe.app.domain.MaskStyle
 import com.sharesafe.app.domain.detectors.Region
@@ -45,6 +49,7 @@ import com.sharesafe.app.ui.components.ListRow
 import com.sharesafe.app.ui.components.RowDivider
 import com.sharesafe.app.ui.components.SectionCard
 import com.sharesafe.app.ui.components.StatusPill
+import com.sharesafe.app.ui.components.labelRes
 import com.sharesafe.app.ui.components.rememberWindowInfo
 import com.sharesafe.app.ui.theme.Spacing
 import com.sharesafe.app.ui.theme.color
@@ -60,8 +65,8 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onBenchmark: () -> Unit
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Settings") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(AppIcons.Back, "Back") } },
+                title = { Text(stringResource(R.string.settings_title)) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(AppIcons.Back, stringResource(R.string.cd_back)) } },
             )
         },
     ) { padding ->
@@ -75,7 +80,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onBenchmark: () -> Unit
             modifier = Modifier.fillMaxSize(),
         ) {
             item {
-                SectionCard("Region packs", "Turn on the ID and bank formats you deal with. More than one is fine.") {
+                SectionCard(stringResource(R.string.settings_regions_title), stringResource(R.string.settings_regions_hint)) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
@@ -85,7 +90,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onBenchmark: () -> Unit
                             FilterChip(
                                 selected = on,
                                 onClick = { vm.setRegion(r, !on) },
-                                label = { Text(r.label) },
+                                label = { Text(stringResource(r.labelRes())) },
                                 leadingIcon = if (on) ({ Icon(AppIcons.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
                             )
                         }
@@ -93,13 +98,13 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onBenchmark: () -> Unit
                 }
             }
             item {
-                SectionCard("Hide automatically", "You can still show or hide anything on the review screen.") {
+                SectionCard(stringResource(R.string.settings_auto_title), stringResource(R.string.settings_auto_hint)) {
                     val cats = Category.entries.filter { it != Category.OTHER }
                     cats.forEachIndexed { i, c ->
                         if (i > 0) RowDivider(indented = true)
                         ListRow(
-                            title = c.label,
-                            hint = categoryHint(c),
+                            title = stringResource(c.labelRes()),
+                            hint = categoryHint(c)?.let { stringResource(it) },
                             leading = { CategoryDot(c.color()) },
                             onClick = { vm.setCategory(c, c !in s.enabledCategories) },
                             trailing = { Switch(checked = c in s.enabledCategories, onCheckedChange = { vm.setCategory(c, it) }) },
@@ -107,16 +112,16 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onBenchmark: () -> Unit
                     }
                     RowDivider(indented = true)
                     ListRow(
-                        title = "Tracking numbers",
-                        hint = "Parcel and shipment tracking IDs",
+                        title = stringResource(R.string.settings_tracking_title),
+                        hint = stringResource(R.string.settings_tracking_hint),
                         reserveLeading = true,
                         onClick = { vm.setMaskTracking(!s.maskTracking) },
                         trailing = { Switch(checked = s.maskTracking, onCheckedChange = vm::setMaskTracking) },
                     )
                     RowDivider(indented = true)
                     ListRow(
-                        title = "Money amounts",
-                        hint = "Balances and transaction amounts",
+                        title = stringResource(R.string.settings_amounts_title),
+                        hint = stringResource(R.string.settings_amounts_hint),
                         reserveLeading = true,
                         onClick = { vm.setMaskAmounts(!s.maskAmounts) },
                         trailing = { Switch(checked = s.maskAmounts, onCheckedChange = vm::setMaskAmounts) },
@@ -124,13 +129,13 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onBenchmark: () -> Unit
                 }
             }
             item {
-                SectionCard("Mask style", "Always a solid fill: blurred text can sometimes be recovered.") {
+                SectionCard(stringResource(R.string.settings_mask_title), stringResource(R.string.settings_mask_hint)) {
                     MaskStyle.entries.forEachIndexed { i, m ->
                         if (i > 0) RowDivider()
                         val selected = s.maskStyle == m
                         ListRow(
-                            title = m.label,
-                            hint = maskHint(m),
+                            title = stringResource(m.labelRes()),
+                            hint = stringResource(maskHint(m)),
                             modifier = Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = { vm.setMaskStyle(m) }),
                             trailing = { RadioButton(selected = selected, onClick = null) },
                         )
@@ -138,17 +143,17 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onBenchmark: () -> Unit
                 }
             }
             item {
-                SectionCard("Privacy") {
+                SectionCard(stringResource(R.string.settings_privacy_title)) {
                     ListRow(
-                        title = "Keep history",
-                        hint = "Saves the masked copy only, never the original",
+                        title = stringResource(R.string.settings_keep_history_title),
+                        hint = stringResource(R.string.settings_keep_history_hint),
                         onClick = { vm.setHistory(!s.historyEnabled) },
                         trailing = { Switch(checked = s.historyEnabled, onCheckedChange = vm::setHistory) },
                     )
                     RowDivider()
                     ListRow(
-                        title = "Clear history",
-                        hint = "Delete every saved masked copy from this phone",
+                        title = stringResource(R.string.settings_clear_history_title),
+                        hint = stringResource(R.string.settings_clear_history_hint),
                         onClick = { confirmClear = true },
                         trailing = { Chevron() },
                     )
@@ -156,21 +161,24 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onBenchmark: () -> Unit
             }
             if (!BuildConfig.AIRGAPPED) {
                 item {
-                    SectionCard("Offline models", "Downloads once, then works without internet.") {
+                    SectionCard(stringResource(R.string.model_section_title), stringResource(R.string.model_section_hint)) {
                         ListRow(
-                            title = "Address model",
-                            hint = when (model) {
-                                ModelState.READY -> "Ready: addresses are detected"
-                                ModelState.DOWNLOADING -> "Downloading…"
-                                ModelState.FAILED -> "Download failed. Check your connection."
-                                else -> "Needed to find street addresses"
-                            },
+                            title = stringResource(R.string.model_row_title),
+                            hint = stringResource(
+                                when (model) {
+                                    ModelState.READY -> R.string.model_row_ready
+                                    ModelState.DOWNLOADING -> R.string.model_row_downloading
+                                    ModelState.OFFLINE -> R.string.model_row_offline
+                                    ModelState.FAILED -> R.string.model_row_failed
+                                    else -> R.string.model_row_idle
+                                },
+                            ),
                             trailing = {
                                 when (model) {
-                                    ModelState.READY -> StatusPill("Ready", positive = true)
-                                    ModelState.DOWNLOADING -> StatusPill("Downloading")
+                                    ModelState.READY -> StatusPill(stringResource(R.string.model_ready), positive = true)
+                                    ModelState.DOWNLOADING -> StatusPill(stringResource(R.string.model_downloading))
                                     else -> FilledTonalButton(onClick = vm::prepareModels) {
-                                        Text(if (model == ModelState.FAILED) "Retry" else "Download")
+                                        Text(stringResource(if (model == ModelState.NOT_DOWNLOADED) R.string.action_download else R.string.action_retry))
                                     }
                                 }
                             },
@@ -179,31 +187,38 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onBenchmark: () -> Unit
                 }
             }
             item {
-                SectionCard("Developer") {
+                SectionCard(stringResource(R.string.settings_developer_title)) {
                     ListRow(
-                        title = "Detection details",
-                        hint = "Show the last 4 characters of what was found in each box's details",
+                        title = stringResource(R.string.settings_details_title),
+                        hint = stringResource(R.string.settings_details_hint),
                         onClick = { vm.setShowDetails(!s.showDetails) },
                         trailing = { Switch(checked = s.showDetails, onCheckedChange = vm::setShowDetails) },
                     )
                     RowDivider()
                     ListRow(
-                        title = "Benchmark",
-                        hint = "Run the labelled test set and export a CSV",
+                        title = stringResource(R.string.settings_benchmark_title),
+                        hint = stringResource(R.string.settings_benchmark_hint),
                         onClick = onBenchmark,
                         trailing = { Chevron() },
                     )
                     RowDivider()
                     val gib = vm.specs.totalRamBytes / (1024.0 * 1024 * 1024)
-                    val mode = when (vm.budget.tier.name) { "LOW" -> "Light"; "MID" -> "Balanced"; else -> "Full-speed" }
-                    ListRow(
-                        title = String.format(Locale.US, "This phone: %.1f GB RAM", gib),
-                        hint = buildString {
-                            append("$mode mode · ${vm.budget.mlParallelism} ML model")
-                            if (vm.budget.mlParallelism != 1) append('s')
-                            append(" at a time\nVersion ${BuildConfig.VERSION_NAME}")
-                            if (BuildConfig.AIRGAPPED) append(" · no internet permission")
+                    val mode = stringResource(
+                        when (vm.budget.tier.name) {
+                            "LOW" -> R.string.settings_phone_mode_low
+                            "MID" -> R.string.settings_phone_mode_mid
+                            else -> R.string.settings_phone_mode_high
                         },
+                    )
+                    val parallel = vm.budget.mlParallelism
+                    ListRow(
+                        title = stringResource(R.string.settings_phone_title, String.format(Locale.US, "%.1f", gib)),
+                        hint = stringResource(
+                            if (BuildConfig.AIRGAPPED) R.string.settings_phone_hint_airgapped else R.string.settings_phone_hint,
+                            mode,
+                            pluralStringResource(R.plurals.settings_phone_parallelism, parallel, parallel),
+                            BuildConfig.VERSION_NAME,
+                        ),
                     )
                 }
             }
@@ -213,28 +228,30 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onBenchmark: () -> Unit
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text("Clear history?") },
-            text = { Text("All saved masked copies will be deleted from this phone.") },
-            confirmButton = { TextButton(onClick = { vm.clearHistory(); confirmClear = false }) { Text("Clear") } },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+            title = { Text(stringResource(R.string.settings_clear_dialog_title)) },
+            text = { Text(stringResource(R.string.settings_clear_dialog_body)) },
+            confirmButton = { TextButton(onClick = { vm.clearHistory(); confirmClear = false }) { Text(stringResource(R.string.action_clear)) } },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }
 
-private fun categoryHint(c: Category) = when (c) {
-    Category.CARD -> "Checked with the Luhn algorithm"
-    Category.ACCOUNT -> "IBAN, routing, IFSC, UPI and labelled account numbers"
-    Category.ID -> "SSN, Aadhaar, PAN, passport and ID numbers"
-    Category.OTP -> "One-time codes near words like OTP or code"
-    Category.CONTACT -> "Phone numbers and emails"
-    Category.ADDRESS -> "Street addresses"
-    Category.FACE -> "Off by default (chat profile photos)"
-    Category.QR -> "Payment QR codes are always hidden"
+@StringRes
+private fun categoryHint(c: Category): Int? = when (c) {
+    Category.CARD -> R.string.settings_hint_card
+    Category.ACCOUNT -> R.string.settings_hint_account
+    Category.ID -> R.string.settings_hint_id
+    Category.OTP -> R.string.settings_hint_otp
+    Category.CONTACT -> R.string.settings_hint_contact
+    Category.ADDRESS -> R.string.settings_hint_address
+    Category.FACE -> R.string.settings_hint_face
+    Category.QR -> R.string.settings_hint_qr
     Category.OTHER -> null
 }
 
-private fun maskHint(m: MaskStyle) = when (m) {
-    MaskStyle.BLACK -> "Plain black boxes"
-    MaskStyle.BRAND -> "ShareSafe teal boxes, easy to spot as redacted"
-    MaskStyle.LABELLED -> "Black boxes that say what was hidden, like \"CARD\""
+@StringRes
+private fun maskHint(m: MaskStyle): Int = when (m) {
+    MaskStyle.BLACK -> R.string.settings_mask_hint_black
+    MaskStyle.BRAND -> R.string.settings_mask_hint_brand
+    MaskStyle.LABELLED -> R.string.settings_mask_hint_labelled
 }

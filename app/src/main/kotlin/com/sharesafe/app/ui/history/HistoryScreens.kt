@@ -49,15 +49,19 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sharesafe.app.R
 import com.sharesafe.app.data.history.HistoryEntity
 import com.sharesafe.app.data.history.HistoryRepository
 import com.sharesafe.app.data.share.ShareHelper
 import com.sharesafe.app.ui.AppViewModel
 import com.sharesafe.app.ui.components.AppIcons
+import com.sharesafe.app.ui.components.labelRes
 import com.sharesafe.app.ui.components.rememberImageStore
 import com.sharesafe.app.ui.components.rememberThumbnailLoader
 import kotlinx.coroutines.Dispatchers
@@ -74,8 +78,8 @@ fun HistoryScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit) 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("History") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(AppIcons.Back, "Back") } },
+                title = { Text(stringResource(R.string.history_title)) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(AppIcons.Back, stringResource(R.string.cd_back)) } },
             )
         },
     ) { padding ->
@@ -84,9 +88,9 @@ fun HistoryScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit) 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(AppIcons.History, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.outline)
                     Spacer(Modifier.height(12.dp))
-                    Text("Nothing here yet", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.history_empty_title), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Masked copies you share or save appear here. Originals are never kept.",
+                        stringResource(R.string.history_empty_body),
                         textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -115,7 +119,8 @@ fun HistoryScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit) 
                     // Two lines with two roles: what happened (label), when (smaller, muted).
                     val total = HistoryRepository.decodeCounts(e.counts).values.sum()
                     Text(
-                        if (total == 0) "Nothing hidden" else "$total hidden",
+                        if (total == 0) stringResource(R.string.history_nothing_hidden)
+                        else pluralStringResource(R.plurals.history_hidden, total, total),
                         style = MaterialTheme.typography.labelMedium, maxLines = 1,
                         modifier = Modifier.padding(top = 6.dp),
                     )
@@ -150,7 +155,7 @@ fun HistoryDetailScreen(vm: AppViewModel, id: Long, onBack: () -> Unit) {
             TopAppBar(
                 title = {
                     Column {
-                        Text("Masked copy", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(R.string.history_detail_title), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(entry.createdAt)),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -158,19 +163,19 @@ fun HistoryDetailScreen(vm: AppViewModel, id: Long, onBack: () -> Unit) {
                         )
                     }
                 },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(AppIcons.Back, "Back") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(AppIcons.Back, stringResource(R.string.cd_back)) } },
             )
         },
     ) { padding ->
         val window = rememberWindowInfo()
         val picture: @Composable (Modifier) -> Unit = { m ->
             Box(m, contentAlignment = Alignment.Center) {
-                image?.let { Image(it, "Masked image", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp))) }
+                image?.let { Image(it, stringResource(R.string.cd_masked_image), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp))) }
             }
         }
         val summary: @Composable () -> Unit = {
             if (counts.isEmpty()) {
-                Text("Nothing was hidden", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.history_detail_nothing_hidden), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 // One pill per category, with the same colour dot as on the review screen.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -179,7 +184,7 @@ fun HistoryDetailScreen(vm: AppViewModel, id: Long, onBack: () -> Unit) {
                             Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 CategoryDot(cat.color(), size = 8)
                                 Spacer(Modifier.width(6.dp))
-                                Text("$n ${cat.label.lowercase()}", style = MaterialTheme.typography.labelMedium)
+                                Text(stringResource(R.string.history_category_count, n, stringResource(cat.labelRes()).lowercase()), style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
@@ -189,13 +194,13 @@ fun HistoryDetailScreen(vm: AppViewModel, id: Long, onBack: () -> Unit) {
         val actions: @Composable () -> Unit = {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = { vm.deleteHistory(entry); onBack() }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Icon(AppIcons.Delete, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Delete")
+                    Icon(AppIcons.Delete, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.action_delete))
                 }
                 Button(
                     onClick = { context.startActivity(ShareHelper.shareIntent(context, listOf(File(entry.maskedImagePath)))) },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 ) {
-                    Icon(AppIcons.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Share again")
+                    Icon(AppIcons.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.history_share_again))
                 }
             }
         }

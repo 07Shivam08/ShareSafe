@@ -1,5 +1,9 @@
 package com.sharesafe.app.data.ml
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.util.Log
 import com.google.mlkit.common.model.RemoteModelManager
 import com.google.mlkit.nl.entityextraction.Entity
 import com.google.mlkit.nl.entityextraction.EntityExtraction
@@ -11,6 +15,7 @@ import com.sharesafe.app.domain.model.SensitiveType
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
@@ -21,7 +26,9 @@ import javax.inject.Singleton
  * everything runs offline. Results are only candidates: they still go through merging/policy.
  */
 @Singleton
-class MlKitEntityEngine @Inject constructor() : LazyClient<EntityExtractor>(), EntityEngine {
+class MlKitEntityEngine @Inject constructor(
+    @ApplicationContext private val context: Context,
+) : LazyClient<EntityExtractor>(), EntityEngine {
 
     private val model = EntityExtractionRemoteModel.Builder(EntityExtractorOptions.ENGLISH).build()
 
@@ -31,12 +38,28 @@ class MlKitEntityEngine @Inject constructor() : LazyClient<EntityExtractor>(), E
         EntityExtraction.getClient(EntityExtractorOptions.Builder(EntityExtractorOptions.ENGLISH).build())
 
     override suspend fun isReady(): Boolean =
-        runCatching { RemoteModelManager.getInstance().isModelDownloaded(model).await() }.getOrDefault(false)
+        runCatching { RemoteModelManager.getInstance().isModelDownloaded(model).await() }
+            .onFailure { Log.w(TAG, "isModelDownloaded failed", it) }
+            .getOrDefault(false)
 
-    override suspend fun prepare(): Boolean = runCatching {
-        use { it.downloadModelIfNeeded().await() }
-        true
-    }.getOrDefault(false)
+    override suspend fun prepare(): ModelState {
+        if (isReady()) return ModelState.READY
+        if (!isOnline()) return ModelState.OFFLINE
+        return runCatching {
+            use { it.downloadModelIfNeeded().await() }
+            ModelState.READY
+        }.getOrElse {
+            Log.w(TAG, "Entity model download failed", it)
+            if (isOnline()) ModelState.FAILED else ModelState.OFFLINE
+        }
+    }
+
+    private fun isOnline(): Boolean = runCatching {
+        val cm = context.getSystemService(ConnectivityManager::class.java)
+        cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    }.getOrDefault(true) // can't tell: let the download itself decide
+
+    private companion object { const val TAG = "ShareSafe" }
 
     override suspend fun annotate(text: String): List<EntitySpan> {
         if (text.isBlank() || !isReady()) return emptyList()

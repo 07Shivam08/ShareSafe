@@ -2,4 +2,264 @@
     <string name="app_name">ShareSafe</string>
     <string name="share_target_label">Redact with ShareSafe</string>
     <string name="share_nothing_to_open">ShareSafe couldn\'t open what was shared</string>
+
+    <!-- Address model (Google ML Kit entity model; downloaded automatically, never chosen by the user) -->
+    <string name="model_title_setup">One-time setup</string>
+    <string name="model_title_downloading">Getting the address model…</string>
+    <string name="model_title_offline">Address detection needs internet once</string>
+    <string name="model_title_failed">Couldn\'t get the address model</string>
+    <string name="model_body_downloading">ShareSafe downloads Google\'s free on-device address model by itself, once. You don\'t need to pick or add any model. Your images never leave the phone.</string>
+    <string name="model_body_offline">Turn on Wi-Fi or mobile data and tap Retry. Cards, OTPs, emails, phone numbers, IDs, faces and QR codes already work offline.</string>
+    <string name="model_body_failed">Everything else still works. Tap Retry, or open the app again later.</string>
+    <string name="model_row_title">Address detection</string>
+    <string name="model_row_ready">Ready. Google\'s free on-device model, downloaded automatically.</string>
+    <string name="model_row_downloading">Downloading by itself (a few MB, once)…</string>
+    <string name="model_row_offline">Waiting for internet. Turn on Wi-Fi or mobile data, then tap Retry.</string>
+    <string name="model_row_failed">Download didn\'t finish. Tap Retry.</string>
+    <string name="model_row_idle">Finds street addresses. Downloads by itself, nothing to set up.</string>
+    <string name="model_section_title">Offline models</string>
+    <string name="model_section_hint">Downloaded once, then everything runs without internet.</string>
+    <string name="model_ready">Ready</string>
+    <string name="model_downloading">Downloading</string>
+
+    <!-- Common actions -->
+    <string name="action_retry">Retry</string>
+    <string name="action_download">Download</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_delete">Delete</string>
+
+    <!-- Content descriptions (read aloud by TalkBack) -->
+    <string name="cd_back">Back</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_close_notice">Close notice</string>
+    <string name="cd_history">History</string>
+    <string name="cd_settings">Settings</string>
+    <string name="cd_save_to_gallery">Save to gallery</string>
+    <string name="cd_draw_box">Draw box</string>
+    <string name="cd_masked_image">Masked image</string>
+
+    <!-- Detection categories (UI side of domain.model.Category) -->
+    <string name="category_card">Card</string>
+    <string name="category_account">Account</string>
+    <string name="category_id">ID</string>
+    <string name="category_otp">OTP</string>
+    <string name="category_contact">Contact</string>
+    <string name="category_address">Address</string>
+    <string name="category_face">Face</string>
+    <string name="category_qr">QR / code</string>
+    <string name="category_other">Other</string>
+
+    <!-- Detection types (UI side of domain.model.SensitiveType) -->
+    <string name="type_card_number">Card number</string>
+    <string name="type_iban">IBAN</string>
+    <string name="type_routing_number">Routing number</string>
+    <string name="type_account_number">Account number</string>
+    <string name="type_ifsc">IFSC code</string>
+    <string name="type_upi_id">UPI ID</string>
+    <string name="type_ssn">Social Security number</string>
+    <string name="type_aadhaar">Aadhaar number</string>
+    <string name="type_pan">PAN</string>
+    <string name="type_passport_or_id">Passport / ID number</string>
+    <string name="type_otp">One-time code</string>
+    <string name="type_phone">Phone number</string>
+    <string name="type_email">Email</string>
+    <string name="type_address">Address</string>
+    <string name="type_face">Face</string>
+    <string name="type_payment_qr">Payment QR code</string>
+    <string name="type_qr_code">QR code</string>
+    <string name="type_barcode">Barcode</string>
+    <string name="type_tracking_number">Tracking number</string>
+    <string name="type_money">Amount</string>
+    <string name="type_manual">Added by you</string>
+
+    <!-- Region packs (UI side of domain.detectors.Region) -->
+    <string name="region_us">United States</string>
+    <string name="region_eu">Europe</string>
+    <string name="region_in">India</string>
+
+    <!-- Mask styles (UI side of domain.MaskStyle) -->
+    <string name="mask_style_black">Solid black</string>
+    <string name="mask_style_brand">Solid colour</string>
+    <string name="mask_style_labelled">Solid with label</string>
+
+    <!-- Scan progress (UI side of data.pipeline.Stage) -->
+    <string name="stage_decoding">Opening image…</string>
+    <string name="stage_reading_text">Reading text…</string>
+    <string name="stage_checking">Checking numbers…</string>
+    <string name="stage_looking">Looking for faces and codes…</string>
+    <string name="stage_done">Done</string>
+
+    <!-- Home -->
+    <string name="home_recent">Recent</string>
+    <string name="home_see_all">See all</string>
+    <string name="home_hero_title">Hide what matters\nbefore you share.</string>
+    <string name="home_hero_body">Card and account numbers, IDs, OTPs, phone numbers, addresses, faces and payment QR codes: found and covered on your phone.</string>
+    <string name="home_choose_screenshots">Choose screenshots</string>
+    <string name="home_how_title">Fastest way: from any app</string>
+    <string name="home_how_hint">No need to open ShareSafe first.</string>
+    <string name="home_how_step_1">Take a screenshot or open a photo</string>
+    <string name="home_how_step_2">Tap Share and pick \"Redact with ShareSafe\"</string>
+    <string name="home_how_step_3">Check the boxes, then tap Share safely</string>
+    <string name="home_chip_on_device">100% on-device</string>
+    <string name="home_chip_no_uploads">No uploads, no accounts</string>
+    <string name="home_chip_location_removed">Location data removed</string>
+    <string name="home_chip_solid_masks">Solid masks, never blur</string>
+    <string name="home_chip_no_internet">No internet permission</string>
+    <string name="home_chip_mode_low">Light mode for this phone</string>
+    <string name="home_chip_mode_mid">Balanced mode</string>
+    <string name="home_chip_mode_high">Full-speed mode</string>
+    <plurals name="home_recent_hidden">
+        <item quantity="one">%1$d hidden</item>
+        <item quantity="other">%1$d hidden</item>
+    </plurals>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_regions_title">Region packs</string>
+    <string name="settings_regions_hint">Turn on the ID and bank formats you deal with. More than one is fine.</string>
+    <string name="settings_auto_title">Hide automatically</string>
+    <string name="settings_auto_hint">You can still show or hide anything on the review screen.</string>
+    <string name="settings_tracking_title">Tracking numbers</string>
+    <string name="settings_tracking_hint">Parcel and shipment tracking IDs</string>
+    <string name="settings_amounts_title">Money amounts</string>
+    <string name="settings_amounts_hint">Balances and transaction amounts</string>
+    <string name="settings_mask_title">Mask style</string>
+    <string name="settings_mask_hint">Always a solid fill: blurred text can sometimes be recovered.</string>
+    <string name="settings_privacy_title">Privacy</string>
+    <string name="settings_keep_history_title">Keep history</string>
+    <string name="settings_keep_history_hint">Saves the masked copy only, never the original</string>
+    <string name="settings_clear_history_title">Clear history</string>
+    <string name="settings_clear_history_hint">Delete every saved masked copy from this phone</string>
+    <string name="settings_developer_title">Developer</string>
+    <string name="settings_details_title">Detection details</string>
+    <string name="settings_details_hint">Show the last 4 characters of what was found in each box\'s details</string>
+    <string name="settings_benchmark_title">Benchmark</string>
+    <string name="settings_benchmark_hint">Run the labelled test set and export a CSV</string>
+    <!-- %1$s is the RAM size already formatted, e.g. "3.8" -->
+    <string name="settings_phone_title">This phone: %1$s GB RAM</string>
+    <string name="settings_phone_mode_low">Light mode</string>
+    <string name="settings_phone_mode_mid">Balanced mode</string>
+    <string name="settings_phone_mode_high">Full-speed mode</string>
+    <plurals name="settings_phone_parallelism">
+        <item quantity="one">%1$d ML model at a time</item>
+        <item quantity="other">%1$d ML models at a time</item>
+    </plurals>
+    <!-- %1$s mode, %2$s models at a time, %3$s app version -->
+    <string name="settings_phone_hint">%1$s · %2$s\nVersion %3$s</string>
+    <string name="settings_phone_hint_airgapped">%1$s · %2$s\nVersion %3$s · no internet permission</string>
+    <string name="settings_clear_dialog_title">Clear history?</string>
+    <string name="settings_clear_dialog_body">All saved masked copies will be deleted from this phone.</string>
+    <string name="settings_hint_card">Checked with the Luhn algorithm</string>
+    <string name="settings_hint_account">IBAN, routing, IFSC, UPI and labelled account numbers</string>
+    <string name="settings_hint_id">SSN, Aadhaar, PAN, passport and ID numbers</string>
+    <string name="settings_hint_otp">One-time codes near words like OTP or code</string>
+    <string name="settings_hint_contact">Phone numbers and emails</string>
+    <string name="settings_hint_address">Street addresses</string>
+    <string name="settings_hint_face">Off by default (chat profile photos)</string>
+    <string name="settings_hint_qr">Payment QR codes are always hidden</string>
+    <string name="settings_mask_hint_black">Plain black boxes</string>
+    <string name="settings_mask_hint_brand">ShareSafe teal boxes, easy to spot as redacted</string>
+    <string name="settings_mask_hint_labelled">Black boxes that say what was hidden, like \"CARD\"</string>
+
+    <!-- Review -->
+    <string name="review_title">Review</string>
+    <string name="review_scanning">Scanning on your phone…</string>
+    <string name="review_open_failed">Couldn\'t open the image</string>
+    <string name="review_nothing_found">Nothing sensitive found</string>
+    <plurals name="review_items_hidden">
+        <item quantity="one">%1$d item hidden</item>
+        <item quantity="other">%1$d items hidden</item>
+    </plurals>
+    <!-- Current image / number of images -->
+    <string name="review_page_counter">%1$d / %2$d</string>
+    <string name="review_notice_short">Address detection is still getting ready.</string>
+    <string name="review_notice_long">Address detection is getting ready. Card, account, ID, OTP, phone and email checks already work.</string>
+    <string name="review_image_open_failed">Couldn\'t open this image</string>
+    <!-- Category chip: category name and how many items it has -->
+    <string name="review_category_chip">%1$s · %2$d</string>
+    <string name="review_mode_hide_show">Hide / show</string>
+    <string name="review_mode_draw">Draw box</string>
+    <string name="review_draw_hint">Drag on the image to draw a box</string>
+    <string name="review_share_safely">Share safely</string>
+    <string name="review_status_hidden">Hidden</string>
+    <string name="review_status_visible">Visible</string>
+    <string name="review_why_found">Why it was found</string>
+    <string name="review_uncertain">Uncertain: hidden to be safe. Tap below to show it if it isn\'t sensitive.</string>
+    <string name="review_detected_text">Detected text (only on this screen)</string>
+    <string name="review_show_item">Show this item</string>
+    <string name="review_hide_item">Hide this item</string>
+    <string name="review_remove_box">Remove box</string>
+    <string name="review_busy_sharing">Preparing safe copies…</string>
+    <string name="review_busy_saving">Saving to gallery…</string>
+    <string name="review_storage_permission">Storage permission is needed to save on this Android version</string>
+    <string name="review_read_failed">Couldn\'t read this image</string>
+    <string name="review_scan_oom">Not enough memory to scan this image. Mark sensitive parts by hand.</string>
+    <string name="review_scan_failed">Automatic scan failed. Mark sensitive parts by hand.</string>
+    <string name="review_downscaled">A very large photo was reduced in size to fit this phone\'s memory.</string>
+    <string name="review_nothing_to_share">Nothing to share yet</string>
+    <plurals name="review_saved">
+        <item quantity="one">Saved %1$d image to Pictures/ShareSafe</item>
+        <item quantity="other">Saved %1$d images to Pictures/ShareSafe</item>
+    </plurals>
+    <string name="review_save_failed">Couldn\'t save</string>
+    <string name="review_render_oom">Not enough memory to create the image. Close other apps and try again.</string>
+    <string name="review_too_large">This image is too large for this phone.</string>
+    <string name="review_output_failed">Something went wrong. Nothing was shared.</string>
+
+    <!-- History -->
+    <string name="history_title">History</string>
+    <string name="history_empty_title">Nothing here yet</string>
+    <string name="history_empty_body">Masked copies you share or save appear here. Originals are never kept.</string>
+    <string name="history_nothing_hidden">Nothing hidden</string>
+    <plurals name="history_hidden">
+        <item quantity="one">%1$d hidden</item>
+        <item quantity="other">%1$d hidden</item>
+    </plurals>
+    <string name="history_detail_title">Masked copy</string>
+    <string name="history_detail_nothing_hidden">Nothing was hidden</string>
+    <!-- Count and lower-case category name, e.g. "2 card" -->
+    <string name="history_category_count">%1$d %2$s</string>
+    <string name="history_share_again">Share again</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_get_started">Get started</string>
+    <string name="onboarding_what_title">Share screenshots without oversharing</string>
+    <string name="onboarding_what_body">ShareSafe finds card and account numbers, IDs, one-time codes, phone numbers, addresses, faces and payment QR codes, and covers them with solid boxes.</string>
+    <string name="onboarding_how_title">It lives in your share menu</string>
+    <string name="onboarding_how_body">Screenshot → Share → \"Redact with ShareSafe\" → check the boxes → Share safely. It goes on to WhatsApp or wherever you were sending it.</string>
+    <string name="onboarding_privacy_title">Nothing leaves your phone</string>
+    <string name="onboarding_privacy_body">All detection runs on the device. No accounts, no analytics, no uploads. Location and other hidden photo data are removed, and originals are never kept.</string>
+
+    <!-- Benchmark (developer screen) -->
+    <string name="benchmark_title">Benchmark</string>
+    <string name="benchmark_intro">Runs every labelled image (image + .json) through the full pipeline on this phone and reports recall, precision, leak rate and time per stage.</string>
+    <string name="benchmark_default_folders">Default folders</string>
+    <!-- Two folder paths, one per line -->
+    <string name="benchmark_default_dirs">%1$s\nor %2$s</string>
+    <string name="benchmark_run_default">Run default</string>
+    <string name="benchmark_choose_folder">Choose folder</string>
+    <string name="benchmark_export">Export CSV to Downloads</string>
+    <string name="benchmark_failed">Benchmark failed</string>
+    <string name="benchmark_saved_to">Saved to %1$s</string>
+    <string name="benchmark_export_failed">Export failed: %1$s</string>
+    <plurals name="benchmark_tuning_set">
+        <item quantity="one">Tuning set (%1$d images)</item>
+        <item quantity="other">Tuning set (%1$d images)</item>
+    </plurals>
+    <plurals name="benchmark_holdout_set">
+        <item quantity="one">Held-out set (%1$d images)</item>
+        <item quantity="other">Held-out set (%1$d images)</item>
+    </plurals>
+    <string name="benchmark_no_images">No images</string>
+    <string name="benchmark_leak_rate">Leak rate</string>
+    <string name="benchmark_recall">Recall</string>
+    <string name="benchmark_precision">Precision</string>
+    <string name="benchmark_false_masks">False masks / image</string>
+    <string name="benchmark_time_per_image">Time / image</string>
+    <string name="benchmark_ms">%1$d ms</string>
+    <string name="benchmark_stage_times">OCR %1$d ms · entities %2$d ms · rules %3$d ms · faces/QR %4$d ms</string>
+    <string name="benchmark_category">Category</string>
 </resources>

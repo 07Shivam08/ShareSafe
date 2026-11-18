@@ -167,14 +167,23 @@ class BarcodeEngine @Inject constructor() : LazyClient<BarcodeScanner>() {
 /** Text-span result from ML Kit Entity Extraction, as offsets into the text we passed in. */
 data class EntitySpan(val start: Int, val end: Int, val type: SensitiveType)
 
-enum class ModelState { NOT_SUPPORTED, NOT_DOWNLOADED, DOWNLOADING, READY, FAILED }
+/**
+ * The optional address model is Google's free ML Kit entity model. The app downloads it by itself;
+ * the user never picks or supplies a model.
+ */
+enum class ModelState {
+    NOT_SUPPORTED, NOT_DOWNLOADED, DOWNLOADING, READY,
+    /** No internet right now; the app retries by itself when the phone is back online. */
+    OFFLINE,
+    FAILED,
+}
 
 /** Implemented per flavour: real ML Kit in "standard", a no-op in "airgapped". */
 interface EntityEngine {
     val supported: Boolean
     suspend fun isReady(): Boolean
-    /** Downloads the model if needed. Returns true when ready. */
-    suspend fun prepare(): Boolean
+    /** Downloads the model if needed. Returns READY, OFFLINE or FAILED. */
+    suspend fun prepare(): ModelState
     /** Returns empty if the model isn't ready; never downloads during analysis. */
     suspend fun annotate(text: String): List<EntitySpan>
     fun release()
