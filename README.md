@@ -38,6 +38,7 @@ decode (memory-capped) → OCR (ML Kit, bundled) → TextIndex (text ↔ pixel b
 | OTP | 4–8 digits **only near** "OTP", "code", "verification", "do not share"… (not "PIN code") |
 | Passport / ID | near "Passport", "ID No", "Document No"… |
 | Email / phone | regex fallbacks (so the airgapped build still finds them) |
+| Address | house number + street word ("97 Hauptstrasse", "12, MG Road", "Flat 302"), postcodes ("IL 62704", "NW1 6XE"), or any address-shaped line under "Address", "Deliver to", "Ship to"… (a city + number alone never counts) |
 
 All detection rules live in the `:core:domain` module: plain Kotlin with no Android dependency and
 205 unit tests (`./gradlew :core:domain:test`, a few seconds on the JVM).
@@ -62,9 +63,9 @@ app/
 
 ### The address model: nothing to set up
 The standard build uses Google's free on-device ML Kit entity model for street addresses. The app
-downloads it by itself on first launch (a few MB, once); you never pick or add a model. Without
-internet, everything except addresses still works, and the app retries on its own. The airgapped
-build has no internet permission and skips it.
+downloads it by itself on first launch (a few MB, once); you never pick or add a model. It is a
+second opinion: the app's own `AddressDetector` finds addresses without it, so without internet (or
+in the airgapped build, which has no internet permission) addresses are still found.
 
 ## Results (fill in with real runs)
 Generate the fake test set, push it to the phone, then Settings → Benchmark → Run → Export CSV.
@@ -73,18 +74,20 @@ Generate the fake test set, push it to the phone, then Settings → Benchmark �
 |---|---|---|---|---|---|---|---|---|
 | Android emulator, API 36, 4 GB (LOW tier)* | standard, address model not downloaded | tuning (84) | 0.75–2.6 s | 81.4% | 98.8% (166/168) | 100% | 18.6% | 0.00 |
 | Android emulator, API 36, 4 GB (LOW tier)* | standard, address model not downloaded | held-out (21) | 0.79–2.7 s | 82.4% | 100% (42/42) | 100% | 17.6% | 0.00 |
-| **Realme 12x (RMX3998), 2024, 6 GB, Android 16 (MID tier), release build** | standard, address model ready | tuning (84) | 0.59 s | 95.6% | 98.2% (165/168) | 98.1% | 4.4% | 0.05 |
-| **Realme 12x (RMX3998), 2024, 6 GB, Android 16 (MID tier), release build** | standard, address model ready | held-out (21) | 0.59 s | 96.1% | 100% (42/42) | 98.0% | 3.9% | 0.05 |
+| **Realme 12x (RMX3998), 2024, 6 GB, Android 16 (MID tier), release build** | standard, address model ready | tuning (84) | 0.60 s | 97.5% | 98.2% (165/168) | 98.2% | 2.5% | 0.05 |
+| **Realme 12x (RMX3998), 2024, 6 GB, Android 16 (MID tier), release build** | standard, address model ready | held-out (21) | 0.59 s | 100% | 100% (42/42) | 98.1% | 0.0% | 0.05 |
+| **Realme 12x (RMX3998), 2024, 6 GB, Android 16 (MID tier), release build** | airgapped (no model, no internet permission) | tuning (84) | 0.58 s | 97.1% | 97.6% (164/168) | 100% | 2.9% | 0.00 |
+| **Realme 12x (RMX3998), 2024, 6 GB, Android 16 (MID tier), release build** | airgapped (no model, no internet permission) | held-out (21) | 0.58 s | 100% | 100% (42/42) | 100% | 0.0% | 0.00 |
 | real phone, 4 GB | standard | … | … | … | … | … | … | … |
-| real phone, 6 GB | airgapped | … | … | … | … | … | … | … |
 
 \* Emulator timings swing with host load and Windows background throttling; only real phones count for speed.
 Every leak in these runs is an address (needs the one-time entity model) except two emails OCR misread
 (`tbecker@inbox.example` read with the `@` missing; one word box narrower than its text).
 Raw CSV: `tools/testset/results_emulator_4gb.csv`.
 Realme 12x: per stage OCR ~0.15 s, address model ~0.02 s, rules ~2 ms, faces + QR ~0.52 s (they run in
-parallel with the text steps). Remaining leaks are 8 of 45 addresses and 3 contacts.
-Raw CSV: `tools/testset/results_realme12x_6gb.csv`.
+parallel with the text steps). Addresses: 43/45 found in both builds. Remaining wrong boxes (standard
+only, 5 in 105 images) come from the address model starting an address one word early, inside the
+recipient's name. Raw CSVs: `tools/testset/results_realme12x_6gb.csv`, `…_airgapped.csv`.
 
 Found only on the real phone, and fixed:
 - R8 removed ML Kit's reflective constructors, so in release builds no ML Kit client could start
@@ -93,6 +96,10 @@ Found only on the real phone, and fixed:
 - With the address model active, ML Kit called transaction references ("Ref 5756843843",
   "UPI/154809068112/…") phone numbers: contact precision 52.6% → 100% after requiring a phone label
   for model-only phone spans (`EntityGate`), with recall unchanged. Overall precision 74.6% → 98.1%.
+- Addresses relied only on the model (so the airgapped build found none, and the model often kept only
+  the city line of an address). `AddressDetector` (house number + street word, postcodes, address
+  labels like "Deliver to") raised address recall 82.2% → 95.6% (held-out 77.8% → 100%), and the
+  airgapped build from 0% → 95.6% with no wrong boxes.
 
 Before → after tuning on the first run (PRD phase 7: "fix the worst detectors, report before and after"):
 account recall 96.7% → 100%, contact recall 90.3% → 97.2%, precision 95.8% → 100%, false masks/image 0.08 → 0.00.

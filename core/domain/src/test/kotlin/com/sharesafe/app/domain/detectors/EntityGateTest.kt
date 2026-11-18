@@ -35,8 +35,20 @@ class EntityGateTest {
     @Test fun `call me is kept`() =
         assertTrue(keep(index("call me on 9876543210 tonight"), "9876543210"))
 
-    @Test fun `other entity types pass through`() {
-        assertTrue(keep(index("Mail ravi@sbi.co.in"), "ravi@sbi.co.in", SensitiveType.EMAIL))
+    // Addresses: a bare place name is not a private address.
+    @Test fun `address with a house number or postcode is kept`() {
         assertTrue(keep(index("12 MG Road, Bengaluru"), "12 MG Road, Bengaluru", SensitiveType.ADDRESS))
+        assertTrue(keep(index("Koramangala, Bengaluru 560034"), "Koramangala, Bengaluru 560034", SensitiveType.ADDRESS))
     }
+
+    @Test fun `bare place name is not masked`() {
+        assertFalse(keep(index("Branch", "Koramangala"), "Koramangala", SensitiveType.ADDRESS))
+        assertFalse(keep(index("Flights to Paris from London"), "Paris", SensitiveType.ADDRESS))
+    }
+
+    @Test fun `place name under an address label is kept`() =
+        assertTrue(keep(index("Delivery address", "Sunshine Apartments, Andheri West"), "Sunshine Apartments, Andheri West", SensitiveType.ADDRESS))
+
+    @Test fun `other entity types pass through`() =
+        assertTrue(keep(index("Mail ravi@sbi.co.in"), "ravi@sbi.co.in", SensitiveType.EMAIL))
 }

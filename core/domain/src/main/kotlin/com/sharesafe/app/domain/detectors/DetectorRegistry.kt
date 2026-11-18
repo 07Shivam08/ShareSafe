@@ -15,6 +15,7 @@ object DetectorRegistry {
         PassportIdDetector(proximity),
         EmailDetector(),
         PhoneDetector(proximity),
+        AddressDetector(),
         // EU
         IbanDetector(proximity),
         // US

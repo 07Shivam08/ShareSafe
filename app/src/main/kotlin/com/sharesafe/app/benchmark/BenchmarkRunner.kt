@@ -101,14 +101,22 @@ class BenchmarkRunner @Inject constructor(
      */
     private fun logMisses(result: ImageResult, r: com.sharesafe.app.data.pipeline.AnalysisResult) {
         for (l in result.labels) {
-            if (Metrics.isFound(l, result.masks)) continue
-            val ocr = r.lines.filter { (_, b) -> b.intersectionArea(l.box) > 0f }.joinToString(" / ") { "\"${it.first}\"" }
-            android.util.Log.i(TAG, "LEAK ${result.name} ${l.category} ${l.box} ocr=${ocr.ifEmpty { "<nothing read>" }}")
+            val ocr = r.lines.filter { (_, b) -> b.intersectionArea(l.box) > 0f }.joinToString(" / ") { "\"${it.first}\" ${it.second}" }
+            val cov = Metrics.coverage(l.box, result.masks.map { it.box })
+            // PARTIAL: counted as found (≥ 90 %) but a sliver of the item is still visible.
+            val kind = when {
+                cov < Metrics.FOUND_COVERAGE -> "LEAK"
+                cov < 0.99 -> "PARTIAL"
+                else -> continue
+            }
+            val dets = r.detections.filter { d -> d.bounds.intersectionArea(l.box) > 0f }
+                .joinToString(" / ") { d -> "${d.type} \"${d.text}\" ${d.sources} ${d.bounds}" }
+            android.util.Log.i(TAG, "$kind ${result.name} ${l.category} ${l.box} cov=${"%.2f".format(cov)} ocr=${ocr.ifEmpty { "<nothing read>" }} det=$dets")
         }
         for (d in r.detections.filter { it.masked }) {
             val boxes = MaskGeometry.paintedBoxes(d)
             if (boxes.all { Metrics.isCorrect(MaskItem(d.category, it), result.labels) }) continue
-            android.util.Log.i(TAG, "FALSE ${result.name} ${d.type} \"${d.text}\" ${d.reasons}")
+            android.util.Log.i(TAG, "FALSE ${result.name} ${d.type} \"${d.text}\" ${d.sources} ${d.reasons} boxes=$boxes")
         }
     }
 
