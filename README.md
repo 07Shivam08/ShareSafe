@@ -73,6 +73,8 @@ Generate the fake test set, push it to the phone, then Settings → Benchmark �
 |---|---|---|---|---|---|---|---|---|
 | Android emulator, API 36, 4 GB (LOW tier)* | standard, address model not downloaded | tuning (84) | 0.75–2.6 s | 81.4% | 98.8% (166/168) | 100% | 18.6% | 0.00 |
 | Android emulator, API 36, 4 GB (LOW tier)* | standard, address model not downloaded | held-out (21) | 0.79–2.7 s | 82.4% | 100% (42/42) | 100% | 17.6% | 0.00 |
+| **Realme 12x (RMX3998), 2024, 6 GB, Android 16 (MID tier), release build** | standard, address model ready | tuning (84) | 0.59 s | 95.6% | 98.2% (165/168) | 98.1% | 4.4% | 0.05 |
+| **Realme 12x (RMX3998), 2024, 6 GB, Android 16 (MID tier), release build** | standard, address model ready | held-out (21) | 0.59 s | 96.1% | 100% (42/42) | 98.0% | 3.9% | 0.05 |
 | real phone, 4 GB | standard | … | … | … | … | … | … | … |
 | real phone, 6 GB | airgapped | … | … | … | … | … | … | … |
 
@@ -80,6 +82,17 @@ Generate the fake test set, push it to the phone, then Settings → Benchmark �
 Every leak in these runs is an address (needs the one-time entity model) except two emails OCR misread
 (`tbecker@inbox.example` read with the `@` missing; one word box narrower than its text).
 Raw CSV: `tools/testset/results_emulator_4gb.csv`.
+Realme 12x: per stage OCR ~0.15 s, address model ~0.02 s, rules ~2 ms, faces + QR ~0.52 s (they run in
+parallel with the text steps). Remaining leaks are 8 of 45 addresses and 3 contacts.
+Raw CSV: `tools/testset/results_realme12x_6gb.csv`.
+
+Found only on the real phone, and fixed:
+- R8 removed ML Kit's reflective constructors, so in release builds no ML Kit client could start
+  (debug and unit tests were fine). Fixed with a keep rule plus a build check that fails the release
+  build if it happens again.
+- With the address model active, ML Kit called transaction references ("Ref 5756843843",
+  "UPI/154809068112/…") phone numbers: contact precision 52.6% → 100% after requiring a phone label
+  for model-only phone spans (`EntityGate`), with recall unchanged. Overall precision 74.6% → 98.1%.
 
 Before → after tuning on the first run (PRD phase 7: "fix the worst detectors, report before and after"):
 account recall 96.7% → 100%, contact recall 90.3% → 97.2%, precision 95.8% → 100%, false masks/image 0.08 → 0.00.

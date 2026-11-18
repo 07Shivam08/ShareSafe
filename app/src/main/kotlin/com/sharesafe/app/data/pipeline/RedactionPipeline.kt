@@ -11,6 +11,7 @@ import com.sharesafe.app.domain.Policy
 import com.sharesafe.app.domain.RedactionSettings
 import com.sharesafe.app.domain.bench.StageTimings
 import com.sharesafe.app.domain.detectors.DetectorRegistry
+import com.sharesafe.app.domain.detectors.EntityGate
 import com.sharesafe.app.domain.model.Category
 import com.sharesafe.app.domain.model.Confidence
 import com.sharesafe.app.domain.model.Detection
@@ -113,6 +114,7 @@ class RedactionPipeline @Inject constructor(
 
         val (entityDetections, entityMs) = timed {
             ml.entities.annotate(index.text).mapNotNull { span ->
+                if (!EntityGate.keep(index, span.start, span.end, span.type)) return@mapNotNull null
                 val quads = index.quadsFor(span.start, span.end)
                 if (quads.isEmpty()) null else Detection(
                     id = nextId(), type = span.type, quads = quads,
