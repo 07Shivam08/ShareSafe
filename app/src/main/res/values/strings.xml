@@ -110,6 +110,7 @@
     <string name="home_chip_location_removed">Location data removed</string>
     <string name="home_chip_solid_masks">Solid masks, never blur</string>
     <string name="home_chip_no_internet">No internet permission</string>
+    <string name="home_chip_model_ready">Address model ready</string>
     <string name="home_chip_mode_low">Light mode for this phone</string>
     <string name="home_chip_mode_mid">Balanced mode</string>
     <string name="home_chip_mode_high">Full-speed mode</string>
@@ -170,13 +171,13 @@
     <string name="settings_mask_hint_labelled">Black boxes that say what was hidden, like \"CARD\"</string>
 
     <!-- Review -->
-    <string name="review_title">Review</string>
     <string name="review_scanning">Scanning on your phone…</string>
     <string name="review_open_failed">Couldn\'t open the image</string>
     <string name="review_nothing_found">Nothing sensitive found</string>
-    <plurals name="review_items_hidden">
-        <item quantity="one">%1$d item hidden</item>
-        <item quantity="other">%1$d items hidden</item>
+    <!-- Shown after a rolling number: "7 details hidden" -->
+    <plurals name="review_hidden_suffix">
+        <item quantity="one">detail hidden</item>
+        <item quantity="other">details hidden</item>
     </plurals>
     <!-- Current image / number of images -->
     <string name="review_page_counter">%1$d / %2$d</string>

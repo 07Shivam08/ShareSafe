@@ -57,6 +57,8 @@ data class ReviewItem(
     val words: List<Box> = emptyList(),
     /** Draw-mode actions on this image, newest last, for Undo. */
     val drawHistory: List<DrawStep> = emptyList(),
+    /** The stamp-in has played (or was skipped) for this image: never replay it. */
+    val stamped: Boolean = false,
 ) {
     val maskedCount get() = detections.count { it.masked }
 }
@@ -159,6 +161,9 @@ class ReviewViewModel @Inject constructor(
 
     private fun updateDetections(key: String, f: (List<Detection>) -> List<Detection>) =
         updateItem(key) { it.copy(detections = f(it.detections)) }
+
+    /** The Review screen finished (or skipped) the stamp-in for this image. */
+    fun markStamped(key: String) = updateItem(key) { if (it.stamped) it else it.copy(stamped = true) }
 
     // ---------- editing ----------
 

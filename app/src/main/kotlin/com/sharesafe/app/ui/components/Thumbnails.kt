@@ -38,4 +38,7 @@ fun rememberThumbnailLoader(): (String) -> Bitmap? {
     }
 }
 
+/** A thumbnail already decoded for a list, if any: shown at once while the full image loads. */
+fun cachedThumbnail(path: String): Bitmap? = thumbCache.get(path)
+
 fun clearThumbnailCache() = thumbCache.evictAll()

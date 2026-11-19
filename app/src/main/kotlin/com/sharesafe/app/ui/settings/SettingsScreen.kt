@@ -30,6 +30,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.sharesafe.app.ui.components.toggle
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -61,6 +63,12 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onBenchmark: () -> Unit
     val s = vm.settings.collectAsStateWithLifecycle().value ?: return
     val model by vm.modelState.collectAsStateWithLifecycle()
     var confirmClear by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    /** Every switch and chip in Settings gives the same on/off haptic. */
+    fun flip(on: Boolean): Boolean {
+        haptics.toggle(on)
+        return on
+    }
 
     Scaffold(
         topBar = {
@@ -89,7 +97,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onBenchmark: () -> Unit
                             val on = r in s.regions
                             FilterChip(
                                 selected = on,
-                                onClick = { vm.setRegion(r, !on) },
+                                onClick = { vm.setRegion(r, flip(!on)) },
                                 label = { Text(stringResource(r.labelRes())) },
                                 leadingIcon = if (on) ({ Icon(AppIcons.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
                             )
@@ -106,8 +114,8 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onBenchmark: () -> Unit
                             title = stringResource(c.labelRes()),
                             hint = categoryHint(c)?.let { stringResource(it) },
                             leading = { CategoryDot(c.color()) },
-                            onClick = { vm.setCategory(c, c !in s.enabledCategories) },
-                            trailing = { Switch(checked = c in s.enabledCategories, onCheckedChange = { vm.setCategory(c, it) }) },
+                            onClick = { vm.setCategory(c, flip(c !in s.enabledCategories)) },
+                            trailing = { Switch(checked = c in s.enabledCategories, onCheckedChange = { vm.setCategory(c, flip(it)) }) },
                         )
                     }
                     RowDivider(indented = true)
@@ -115,24 +123,24 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onBenchmark: () -> Unit
                         title = stringResource(R.string.settings_tracking_title),
                         hint = stringResource(R.string.settings_tracking_hint),
                         reserveLeading = true,
-                        onClick = { vm.setMaskTracking(!s.maskTracking) },
-                        trailing = { Switch(checked = s.maskTracking, onCheckedChange = vm::setMaskTracking) },
+                        onClick = { vm.setMaskTracking(flip(!s.maskTracking)) },
+                        trailing = { Switch(checked = s.maskTracking, onCheckedChange = { vm.setMaskTracking(flip(it)) }) },
                     )
                     RowDivider(indented = true)
                     ListRow(
                         title = stringResource(R.string.settings_references_title),
                         hint = stringResource(R.string.settings_references_hint),
                         reserveLeading = true,
-                        onClick = { vm.setMaskReferences(!s.maskReferences) },
-                        trailing = { Switch(checked = s.maskReferences, onCheckedChange = vm::setMaskReferences) },
+                        onClick = { vm.setMaskReferences(flip(!s.maskReferences)) },
+                        trailing = { Switch(checked = s.maskReferences, onCheckedChange = { vm.setMaskReferences(flip(it)) }) },
                     )
                     RowDivider(indented = true)
                     ListRow(
                         title = stringResource(R.string.settings_amounts_title),
                         hint = stringResource(R.string.settings_amounts_hint),
                         reserveLeading = true,
-                        onClick = { vm.setMaskAmounts(!s.maskAmounts) },
-                        trailing = { Switch(checked = s.maskAmounts, onCheckedChange = vm::setMaskAmounts) },
+                        onClick = { vm.setMaskAmounts(flip(!s.maskAmounts)) },
+                        trailing = { Switch(checked = s.maskAmounts, onCheckedChange = { vm.setMaskAmounts(flip(it)) }) },
                     )
                 }
             }
@@ -155,8 +163,8 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onBenchmark: () -> Unit
                     ListRow(
                         title = stringResource(R.string.settings_keep_history_title),
                         hint = stringResource(R.string.settings_keep_history_hint),
-                        onClick = { vm.setHistory(!s.historyEnabled) },
-                        trailing = { Switch(checked = s.historyEnabled, onCheckedChange = vm::setHistory) },
+                        onClick = { vm.setHistory(flip(!s.historyEnabled)) },
+                        trailing = { Switch(checked = s.historyEnabled, onCheckedChange = { vm.setHistory(flip(it)) }) },
                     )
                     RowDivider()
                     ListRow(
@@ -199,8 +207,8 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onBenchmark: () -> Unit
                     ListRow(
                         title = stringResource(R.string.settings_details_title),
                         hint = stringResource(R.string.settings_details_hint),
-                        onClick = { vm.setShowDetails(!s.showDetails) },
-                        trailing = { Switch(checked = s.showDetails, onCheckedChange = vm::setShowDetails) },
+                        onClick = { vm.setShowDetails(flip(!s.showDetails)) },
+                        trailing = { Switch(checked = s.showDetails, onCheckedChange = { vm.setShowDetails(flip(it)) }) },
                     )
                     RowDivider()
                     ListRow(

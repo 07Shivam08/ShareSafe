@@ -1,5 +1,8 @@
 package com.sharesafe.app.ui.review
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.EaseOutBack
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -10,6 +13,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -18,12 +24,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -37,6 +45,11 @@ import com.sharesafe.app.domain.model.Detection
 import com.sharesafe.app.domain.model.SensitiveType
 import com.sharesafe.app.domain.model.Pt
 import com.sharesafe.app.domain.model.Quad
+import com.sharesafe.app.ui.components.drawScanLine
+import com.sharesafe.app.ui.components.rememberSweep
+import com.sharesafe.app.ui.theme.AppTheme
+import com.sharesafe.app.ui.theme.LocalReducedMotion
+import com.sharesafe.app.ui.theme.Motion
 import com.sharesafe.app.ui.theme.color
 import kotlin.math.max
 import kotlin.math.min
@@ -49,6 +62,11 @@ import kotlin.math.min
  *   two fingers zoom/pan (and cancel a half-drawn box), tap a box you drew to remove it,
  *   double-tap to zoom in or out.
  * All coordinates handed back are full-size image pixels.
+ *
+ * Motion (sharesafe-ui brief): while [scanning], a scan line sweeps over the image (status);
+ * [stampProgress] lands each box with a small overshoot (the signature moment, read in draw);
+ * a box shown/hidden fades between solid and outline (feedback). [onTouch] fires on every finger
+ * down, so the screen can skip the stamp-in to its end.
  */
 @Composable
 fun RedactionCanvas(
@@ -66,6 +84,10 @@ fun RedactionCanvas(
     modifier: Modifier = Modifier,
     /** OCR word boxes (image pixels), for the snapped draw preview. */
     words: List<Box> = emptyList(),
+    scanning: Boolean = false,
+    /** 0..1 landing progress per box, read in the draw phase; null = every box has landed. */
+    stampProgress: ((Detection) -> Float)? = null,
+    onTouch: () -> Unit = {},
 ) {
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
@@ -76,6 +98,25 @@ fun RedactionCanvas(
     val density = LocalDensity.current
     val stroke = with(density) { 2f * this.density }
     val dash = remember(stroke) { PathEffect.dashPathEffect(floatArrayOf(stroke * 4, stroke * 3)) }
+    val latestOnTouch by rememberUpdatedState(onTouch)
+    val reduced = LocalReducedMotion.current
+    val scanColor = AppTheme.colors.scan
+    val glowPx = with(density) { 40f * this.density }
+    // Status motion: composed only while scanning, so the loop stops by itself.
+    val sweep = if (scanning && !reduced) rememberSweep() else null
+
+    // Feedback: each box fades between hidden (1) and shown (0) instead of snapping.
+    val levels = remember { HashMap<String, Animatable<Float, AnimationVector1D>>() }
+    detections.forEach { d ->
+        key(d.id) {
+            val level = remember { levels.getOrPut(d.id) { Animatable(if (d.masked) 1f else 0f) } }
+            LaunchedEffect(d.masked) {
+                val target = if (d.masked) 1f else 0f
+                if (reduced) level.snapTo(target) else level.animateTo(target, Motion.effects())
+            }
+        }
+    }
+    SideEffect { levels.keys.retainAll(detections.mapTo(HashSet()) { it.id }) }
 
     BoxWithConstraints(modifier) {
         val boxW = constraints.maxWidth.toFloat()
@@ -125,6 +166,13 @@ fun RedactionCanvas(
         Canvas(
             Modifier
                 .fillMaxSize()
+                .pointerInput(Unit) {
+                    // Sees every finger down without consuming it (the gestures below still run).
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        latestOnTouch()
+                    }
+                }
                 .pointerInput(imageWidth, imageHeight, drawMode, boxW, boxH) {
                     if (drawMode) return@pointerInput
                     detectTapGestures(
@@ -212,22 +260,36 @@ fun RedactionCanvas(
                 }
                 val w = stroke / zoom
                 for (d in detections) {
+                    val p = stampProgress?.invoke(d) ?: 1f
+                    if (p <= 0f) continue
+                    // Lands from 1.15x with a small overshoot, fading in over the first half.
+                    val s = 1.15f - 0.15f * EaseOutBack.transform(p)
+                    val appear = (p * 2f).coerceAtMost(1f)
+                    val hidden = levels[d.id]?.value ?: if (d.masked) 1f else 0f
                     val c = d.category.color()
                     for (raw in d.quads) {
                         // Same padded shape the renderer paints, so the preview matches the output.
                         val q = MaskGeometry.paddedQuad(raw)
+                        val pts = q.points.map { Offset(fitOffset.x + it.x * fit, fitOffset.y + it.y * fit) }
                         val path = Path().apply {
-                            val pts = q.points.map { Offset(fitOffset.x + it.x * fit, fitOffset.y + it.y * fit) }
                             moveTo(pts[0].x, pts[0].y); pts.drop(1).forEach { lineTo(it.x, it.y) }; close()
                         }
-                        if (d.masked) {
-                            drawPath(path, Color.Black.copy(alpha = 0.92f))
-                            drawPath(path, c, style = Stroke(width = w))
-                        } else {
-                            drawPath(path, c.copy(alpha = 0.12f))
-                            drawPath(path, c, style = Stroke(width = w, pathEffect = dash))
+                        val pivot = Offset(pts.sumOf { it.x.toDouble() }.toFloat() / pts.size, pts.sumOf { it.y.toDouble() }.toFloat() / pts.size)
+                        scale(s, pivot) {
+                            if (hidden > 0f) {
+                                drawPath(path, Color.Black.copy(alpha = 0.92f * hidden * appear))
+                                drawPath(path, c.copy(alpha = hidden * appear), style = Stroke(width = w))
+                            }
+                            if (hidden < 1f) {
+                                drawPath(path, c.copy(alpha = 0.12f * (1f - hidden) * appear))
+                                drawPath(path, c.copy(alpha = (1f - hidden) * appear), style = Stroke(width = w, pathEffect = dash))
+                            }
                         }
                     }
+                }
+                if (sweep != null) {
+                    val area = Rect(fitOffset, Size(imageWidth * fit, imageHeight * fit))
+                    drawScanLine(area, sweep.value, scanColor, glowPx / zoom, stroke / zoom)
                 }
             }
             val a = dragStart

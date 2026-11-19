@@ -2,11 +2,14 @@ package com.sharesafe.app.ui.navigation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.CompositionLocalProvider
+import com.sharesafe.app.ui.theme.LocalReducedMotion
+import com.sharesafe.app.ui.theme.Motion
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -52,16 +55,25 @@ fun AppRoot(start: Screen, onExit: () -> Unit) {
     }
     BackHandler { back() }
 
+    val reduced = LocalReducedMotion.current
+    SharedTransitionLayout {
     AnimatedContent(
         targetState = current,
         transitionSpec = {
-            val forward = nav.stack.size > 1 && targetState == nav.stack.last()
-            (slideInHorizontally { if (forward) it / 6 else -it / 6 } + fadeIn()) togetherWith
-                (slideOutHorizontally { if (forward) -it / 6 else it / 6 } + fadeOut())
+            // Screens enter with emphasized deceleration and a short slide; the old one just fades
+            // out quickly. Reduced motion: a crossfade only.
+            if (reduced) {
+                fadeIn(Motion.swap()) togetherWith fadeOut(Motion.swap())
+            } else {
+                val forward = nav.stack.size > 1 && targetState == nav.stack.last()
+                (fadeIn(Motion.enter()) + slideInHorizontally(Motion.enter()) { w -> if (forward) w / 10 else -w / 10 }) togetherWith
+                    fadeOut(Motion.exit())
+            }
         },
         label = "nav",
         modifier = Modifier.fillMaxSize(),
     ) { screen ->
+        CompositionLocalProvider(LocalSharedScope provides this@SharedTransitionLayout, LocalScreenScope provides this) {
         Box(Modifier.fillMaxSize()) {
             when (screen) {
                 Screen.Home -> HomeScreen(
@@ -82,7 +94,12 @@ fun AppRoot(start: Screen, onExit: () -> Unit) {
                     },
                 )
                 Screen.Settings -> SettingsScreen(app, onBack = { back() }, onBenchmark = { nav.push(Screen.Benchmark) })
-                Screen.History -> HistoryScreen(app, onBack = { back() }, onOpen = { nav.push(Screen.HistoryDetail(it)) })
+                Screen.History -> HistoryScreen(
+                    app,
+                    onBack = { back() },
+                    onOpen = { nav.push(Screen.HistoryDetail(it)) },
+                    onImagesPicked = { nav.push(Screen.Review("pick-${System.nanoTime()}", it, fromShare = false)) },
+                )
                 is Screen.HistoryDetail -> HistoryDetailScreen(app, screen.id, onBack = { back() })
                 Screen.Benchmark -> BenchmarkScreen(hiltViewModel<BenchmarkViewModel>(), onBack = { back() })
             }
@@ -91,5 +108,7 @@ fun AppRoot(start: Screen, onExit: () -> Unit) {
                 NavBarScrim(Modifier.align(Alignment.BottomCenter))
             }
         }
+        }
+    }
     }
 }

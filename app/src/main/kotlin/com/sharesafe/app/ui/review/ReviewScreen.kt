@@ -24,7 +24,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -100,6 +99,30 @@ import com.sharesafe.app.ui.theme.MonoNumbers
 import com.sharesafe.app.ui.theme.Spacing
 import com.sharesafe.app.ui.theme.color
 import kotlinx.coroutines.launch
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.semantics
+import com.sharesafe.app.ui.components.RollingNumber
+import com.sharesafe.app.ui.components.StaggerTimeline
+import com.sharesafe.app.ui.components.pressScale
+import com.sharesafe.app.ui.components.rememberPressScale
+import com.sharesafe.app.ui.components.toggle
+import com.sharesafe.app.ui.theme.AppShape
+import com.sharesafe.app.ui.theme.LocalReducedMotion
+import com.sharesafe.app.ui.theme.Motion
+import com.sharesafe.app.ui.theme.heroNumber
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -139,7 +162,13 @@ fun ReviewScreen(
         }
     }
 
-    val totalMasked = state.items.sumOf { it.maskedCount }
+    // Masked boxes that have landed so far on the image being stamped (keyed by image).
+    val landing = remember { mutableStateMapOf<String, Int>() }
+    val currentItem = state.items.getOrNull(pager.currentPage)
+    val shownCount = state.items.sumOf { item ->
+        landing[item.key]
+            ?: if (item.key == currentItem?.key && item.status == ItemStatus.READY && !item.stamped) 0 else item.maskedCount
+    }
     val window = rememberWindowInfo()
     // Short screen or large system font: one row of buttons, so the screenshot keeps the space.
     // Phones held sideways are short too: their side panel gets the same one-row buttons.
@@ -188,6 +217,7 @@ fun ReviewScreen(
                 drawMode = drawMode,
                 onLongPress = { details = item.key to it },
                 onZoomChanged = { zoomed = it },
+                onLanding = { n -> if (n == null) landing.remove(item.key) else landing[item.key] = n },
             )
         }
     }
@@ -202,18 +232,22 @@ fun ReviewScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
                 navigationIcon = { IconButton(onClick = onClose) { Icon(AppIcons.Close, stringResource(R.string.cd_close)) } },
                 title = {
-                    Column {
-                        Text(stringResource(R.string.review_title), style = MaterialTheme.typography.titleLarge)
-                        Text(
-                            when {
-                                !state.allDone -> stringResource(R.string.review_scanning)
-                                !state.allReady -> stringResource(R.string.review_open_failed)
-                                totalMasked == 0 -> stringResource(R.string.review_nothing_found)
-                                else -> pluralStringResource(R.plurals.review_items_hidden, totalMasked, totalMasked)
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    val scanningNow = currentItem == null ||
+                        currentItem.status == ItemStatus.COPYING || currentItem.status == ItemStatus.ANALYZING
+                    when {
+                        scanningNow -> Text(stringResource(R.string.review_scanning), style = MaterialTheme.typography.titleLarge)
+                        state.allDone && !state.allReady -> Text(stringResource(R.string.review_open_failed), style = MaterialTheme.typography.titleLarge)
+                        shownCount == 0 && currentItem.stamped -> Text(stringResource(R.string.review_nothing_found), style = MaterialTheme.typography.titleLarge)
+                        // The count rolls up as boxes land: brand numerals, tabular.
+                        else -> Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) {}) {
+                            RollingNumber(shownCount, MaterialTheme.typography.heroNumber)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                pluralStringResource(R.plurals.review_hidden_suffix, shownCount),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 },
                 actions = {
@@ -229,7 +263,7 @@ fun ReviewScreen(
         },
         bottomBar = {
             if (!window.twoPane) {
-                Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
+                Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = AppShape.SheetTop) {
                     // On a tablet in portrait the buttons stay at reading width instead of stretching.
                     Box(Modifier.fillMaxWidth().navigationBarsPadding(), contentAlignment = Alignment.Center) {
                         Box(Modifier.widthIn(max = WindowInfo.MAX_CONTENT.dp).padding(horizontal = Spacing.Gutter, vertical = if (compact) 10.dp else 16.dp)) { controls() }
@@ -244,7 +278,7 @@ fun ReviewScreen(
                 pages(Modifier.weight(1f).fillMaxHeight())
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    shape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp),
+                    shape = AppShape.SheetStart,
                     // Same 8dp top/bottom inset as the image card, so both edges line up.
                     modifier = Modifier.padding(vertical = 8.dp).width(if (window.widthDp >= 1000) 380.dp else 320.dp).fillMaxHeight(),
                 ) {
@@ -265,7 +299,10 @@ fun ReviewScreen(
         } else {
             Column(Modifier.padding(padding).fillMaxSize()) {
                 notice(Modifier.padding(horizontal = window.gutter, vertical = 4.dp))
-                CategoryChips(state.items.flatMap { it.detections }, vm::setCategory, gutter = window.gutter)
+                // The chip row's height is kept while scanning, so the image never jumps when results land.
+                Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), contentAlignment = Alignment.CenterStart) {
+                    CategoryChips(state.items.flatMap { it.detections }, vm::setCategory, gutter = window.gutter)
+                }
                 pages(Modifier.weight(1f).fillMaxWidth())
             }
         }
@@ -291,15 +328,75 @@ private fun ReviewPage(
     drawMode: Boolean,
     onLongPress: (Detection) -> Unit,
     onZoomChanged: (Boolean) -> Unit,
+    /** Masked boxes landed so far during the stamp-in; null when it is over. */
+    onLanding: (Int?) -> Unit,
 ) {
     val bitmap by produceState<ImageBitmap?>(null, item.key, item.source, item.info) {
         value = vm.preview(item)?.asImageBitmap()
     }
+    val reduced = LocalReducedMotion.current
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val scanning = item.status == ItemStatus.COPYING || item.status == ItemStatus.ANALYZING
+
+    // Signature moment (sharesafe-ui brief): boxes land in reading order, once per image.
+    val rowPx = (item.info?.height ?: 1000) * 0.015f
+    val order = remember(item.detections, rowPx) {
+        item.detections
+            .sortedWith(compareBy<Detection>({ (it.bounds.top / rowPx).toInt() }, { it.bounds.left }))
+            .mapIndexed { i, d -> d.id to i }
+            .toMap()
+    }
+    val timeline = remember(order.size) { StaggerTimeline(order.size) }
+    val end = timeline.totalMs.toFloat()
+    val clock = remember(item.key) { Animatable(0f) }
+    val stamping = item.status == ItemStatus.READY && !item.stamped
+    val latestDetections by rememberUpdatedState(item.detections)
+    val latestOnLanding by rememberUpdatedState(onLanding)
+    LaunchedEffect(item.key, stamping) {
+        if (!stamping) return@LaunchedEffect
+        // Its own job: a tap's snapTo cancels only this animation, not the collector below.
+        if (reduced || timeline.count == 0) clock.snapTo(end)
+        else launch { clock.animateTo(end, tween(timeline.totalMs, easing = LinearEasing)) }
+        var lastLanded = 0
+        var ticks = 0
+        snapshotFlow { clock.value }
+            .map { t ->
+                val all = timeline.landed(t)
+                val masked = latestDetections.count { d ->
+                    d.masked && timeline.progress(t, order[d.id] ?: 0) >= StaggerTimeline.LANDED
+                }
+                all to masked
+            }
+            .distinctUntilChanged()
+            .onEach { (all, masked) ->
+                if (!reduced && all > lastLanded && ticks < MAX_TICKS) {
+                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    ticks++
+                }
+                lastLanded = all
+                latestOnLanding(masked)
+            }
+            .first { it.first == timeline.count } // natural end, or a tap's snap
+        if (timeline.count > 0) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        vm.markStamped(item.key)
+        latestOnLanding(null)
+    }
+    // Swiped away mid-way: the stamp-in counts as played, so coming back never replays it.
+    DisposableEffect(item.key, stamping) {
+        onDispose {
+            if (stamping) vm.markStamped(item.key)
+            latestOnLanding(null)
+        }
+    }
+    val stampProgress: ((Detection) -> Float)? =
+        if (stamping) { d -> timeline.progress(clock.value, order[d.id] ?: 0) } else null
+
     Box(
         Modifier
             .fillMaxSize()
             .padding(horizontal = Spacing.Gutter, vertical = 8.dp)
-            .clip(MaterialTheme.shapes.medium)
+            .clip(AppShape.Hero)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .padding(8.dp),
         contentAlignment = Alignment.Center,
@@ -312,36 +409,50 @@ private fun ReviewPage(
                 imageHeight = info.height,
                 detections = item.detections,
                 drawMode = drawMode,
-                onTap = { vm.toggle(item.key, it.id) },
+                onTap = { d ->
+                    haptics.toggle(!d.masked)
+                    vm.toggle(item.key, d.id)
+                },
                 onLongPress = onLongPress,
                 onDraw = { vm.addManual(item.key, it) },
                 onRemoveManual = { vm.remove(item.key, it.id) },
                 onZoomChanged = onZoomChanged,
-                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)),
+                modifier = Modifier.fillMaxSize().clip(AppShape.HeroInner),
                 words = item.words,
+                scanning = scanning,
+                stampProgress = stampProgress,
+                // Any touch during the stamp-in jumps to its end.
+                onTouch = { if (stamping) scope.launch { clock.snapTo(end) } },
             )
         }
 
         AnimatedVisibility(
-            visible = item.status == ItemStatus.COPYING || item.status == ItemStatus.ANALYZING,
-            enter = fadeIn(), exit = fadeOut(),
+            visible = scanning,
+            enter = fadeIn(Motion.enter()), exit = fadeOut(Motion.exit()),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             Surface(
-                shape = RoundedCornerShape(50),
+                shape = CircleShape,
                 color = MaterialTheme.colorScheme.inverseSurface,
                 modifier = Modifier.padding(bottom = 16.dp),
             ) {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.inversePrimary)
-                    Spacer(Modifier.width(10.dp))
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(stringResource(item.stage.labelRes()), color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.labelLarge)
+                    // The scan line shows progress; without it (reduced motion, image not open yet) a bar does.
+                    if (reduced || info == null) {
+                        Spacer(Modifier.height(6.dp))
+                        LinearProgressIndicator(
+                            Modifier.width(120.dp).clip(CircleShape),
+                            color = MaterialTheme.colorScheme.inversePrimary,
+                            trackColor = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.2f),
+                        )
+                    }
                 }
             }
         }
         if (item.status == ItemStatus.FAILED || item.error != null) {
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.errorContainer,
                 modifier = Modifier.align(Alignment.TopCenter).padding(12.dp),
             ) {
@@ -357,18 +468,25 @@ private fun ReviewPage(
     }
 }
 
+/** Haptic ticks while boxes land: the first few only, then quiet until the final confirm. */
+private const val MAX_TICKS = 6
+
 /** One chip per category. Scrolls sideways under a phone's top bar; wraps onto lines in the side panel. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CategoryChips(all: List<Detection>, onSet: (Category, Boolean) -> Unit, wrap: Boolean = false, gutter: Dp = Spacing.Gutter) {
     val groups = all.groupBy { it.category }.toSortedMap(compareBy { it.ordinal })
     if (groups.isEmpty()) return
+    val haptics = LocalHapticFeedback.current
     val chips: @Composable () -> Unit = {
         groups.forEach { (cat, ds) ->
             val allMasked = ds.all { it.masked }
             FilterChip(
                 selected = allMasked,
-                onClick = { onSet(cat, !allMasked) },
+                onClick = {
+                    haptics.toggle(!allMasked)
+                    onSet(cat, !allMasked)
+                },
                 label = { Text(stringResource(R.string.review_category_chip, stringResource(cat.labelRes()), ds.size)) },
                 leadingIcon = { CategoryDot(cat.color()) },
                 trailingIcon = {
@@ -435,7 +553,14 @@ private fun ReviewControls(
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             val side = if (compact) 48.dp else 56.dp
-            FilledTonalIconButton(onClick = onSave, enabled = enabled, modifier = Modifier.size(side)) {
+            val saveTouch = remember { MutableInteractionSource() }
+            val shareTouch = remember { MutableInteractionSource() }
+            FilledTonalIconButton(
+                onClick = onSave,
+                enabled = enabled,
+                interactionSource = saveTouch,
+                modifier = Modifier.size(side).pressScale(rememberPressScale(saveTouch)),
+            ) {
                 Icon(AppIcons.Download, stringResource(R.string.cd_save_to_gallery))
             }
             if (compact) {
@@ -448,7 +573,8 @@ private fun ReviewControls(
             Button(
                 onClick = onShare,
                 enabled = enabled,
-                modifier = Modifier.weight(1f).heightIn(min = side),
+                interactionSource = shareTouch,
+                modifier = Modifier.weight(1f).heightIn(min = side).pressScale(rememberPressScale(shareTouch)),
                 contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
             ) {
                 Icon(AppIcons.Share, null, Modifier.size(20.dp))

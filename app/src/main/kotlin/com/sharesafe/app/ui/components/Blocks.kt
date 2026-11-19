@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,14 +33,14 @@ import com.sharesafe.app.ui.theme.Spacing
 
 /*
  * Shared building blocks so each kind of text always looks the same everywhere:
- *   SectionCard title  → titleMedium, primary colour   (what this group is)
+ *   SectionCard title  → labelLarge, onSurfaceVariant  (what this group is; the accent stays for actions)
  *   ListRow title      → titleSmall, onSurface         (one setting / action)
  *   ListRow hint       → bodySmall, onSurfaceVariant   (explains the row)
  *   StatusPill         → labelMedium on a tonal pill   (a state, not a button)
  *   NoticeBanner       → icon + bodySmall on a tinted box (a message from the app)
  */
 
-/** A titled group. Title is in the primary colour so it never looks like one of its rows. */
+/** A titled group on one tonal step. The title is a quiet section label, never accent-coloured. */
 @Composable
 fun SectionCard(
     title: String,
@@ -54,9 +53,9 @@ fun SectionCard(
         shape = MaterialTheme.shapes.large,
         modifier = modifier.fillMaxWidth(),
     ) {
-        // Rows add 10dp of their own below, so 18 top / 8 bottom looks even.
-        Column(Modifier.padding(start = Spacing.Card, end = Spacing.Card, top = 18.dp, bottom = 8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        // Rows add 10dp of their own below, so 16 top / 8 bottom looks even.
+        Column(Modifier.padding(start = Spacing.Card, end = Spacing.Card, top = 16.dp, bottom = 8.dp)) {
+            SectionLabel(title)
             if (description != null) {
                 Text(
                     description,
@@ -116,6 +115,12 @@ fun ListRow(
     }
 }
 
+/** Sentence-case label naming a section: quiet, so the content and the main action lead. */
+@Composable
+fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
+}
+
 /** Trailing ">" for rows that open something; nudged right so the glyph's edge lines up with switches. */
 @Composable
 fun Chevron() {
@@ -144,7 +149,7 @@ fun StatusPill(text: String, positive: Boolean = false) {
     Surface(
         color = if (positive) c.primaryContainer else c.surfaceContainerHighest,
         contentColor = if (positive) c.onPrimaryContainer else c.onSurfaceVariant,
-        shape = RoundedCornerShape(50),
+        shape = CircleShape,
     ) {
         Text(text, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
     }
