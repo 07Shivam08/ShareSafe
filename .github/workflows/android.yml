@@ -18,7 +18,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Unit tests (detectors, TextIndex, metrics: the :core:domain module)
+      - name: Unit tests (detectors, TextIndex and metrics in core/domain)
         run: ./gradlew :core:domain:test testStandardDebugUnitTest --stacktrace
 
       - name: Build both flavours (airgapped build fails if INTERNET sneaks into the manifest)
