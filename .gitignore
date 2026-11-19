@@ -13,6 +13,8 @@
 *.aab
 *.keystore
 *.jks
+# Upload-key passwords: never commit.
+/keystore.properties
 # Test-set images are generated; commit only small fixtures you need.
 /tools/testset/out/
 

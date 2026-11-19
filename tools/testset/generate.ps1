@@ -3,7 +3,7 @@
 # Output: tools/testset/out/<type>_<seed>.png + .json  (about 20% marked "holdout": true)
 # Copy to the phone (debug build), then Settings -> Benchmark -> Run default folder:
 #   adb push tools/testset/out/. /data/local/tmp/bench/
-#   adb shell "run-as com.sharesafe.app sh -c 'mkdir -p files/benchmark && cp /data/local/tmp/bench/* files/benchmark/'"
+#   adb shell "run-as com.shivamraj.sharesafe sh -c 'mkdir -p files/benchmark && cp /data/local/tmp/bench/* files/benchmark/'"
 # (Pushing straight into /sdcard/Android/data/... creates shell-owned files the app can't read.)
 param(
     [int]$PerType = 15,

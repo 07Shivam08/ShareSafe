@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -7,14 +9,25 @@ plugins {
 
 // ABI splits only for release builds: each phone downloads only its own native ML code,
 // which keeps the APK small. Debug installs stay a single universal APK.
-val isReleaseBuild = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
+// App bundles (.aab, for Google Play) are split per phone by Play itself, so not for bundle builds.
+val isReleaseBuild = gradle.startParameter.taskNames.let { tasks ->
+    tasks.any { it.contains("Release", ignoreCase = true) } && tasks.none { it.contains("bundle", ignoreCase = true) }
+}
+
+// Release signing with your own upload key, read from keystore.properties in the project root
+// (gitignored; holds storeFile, storePassword, keyAlias, keyPassword). Without that file, release
+// builds fall back to the debug key so they still install for testing; Play rejects those.
+val uploadKey = rootProject.file("keystore.properties").takeIf { it.exists() }?.let { f ->
+    Properties().apply { f.inputStream().use { load(it) } }
+}
 
 android {
     namespace = "com.sharesafe.app"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.sharesafe.app"
+        // The app's permanent ID on Google Play. The Kotlin package (namespace) stays com.sharesafe.app.
+        applicationId = "com.shivamraj.sharesafe"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
@@ -36,6 +49,17 @@ android {
         }
     }
 
+    signingConfigs {
+        if (uploadKey != null) {
+            create("upload") {
+                storeFile = file(uploadKey.getProperty("storeFile"))
+                storePassword = uploadKey.getProperty("storePassword")
+                keyAlias = uploadKey.getProperty("keyAlias")
+                keyPassword = uploadKey.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             // R8: smaller APK, fewer classes in RAM, faster cold start on low-end phones.
@@ -46,8 +70,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            // Signed with the debug key so the APK installs; replace with a real key for GitHub Releases.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (uploadKey != null) "upload" else "debug")
         }
     }
 

@@ -125,8 +125,10 @@ Studio opens the project (AGP 9.5), or use the command line:
 ./gradlew assembleStandardRelease      # APKs in app/build/outputs/apk/standard/release
 ```
 
-Release builds are signed with the debug key for now. Phones only accept an update signed with the
-same key, so use your own key before publishing anywhere permanent.
+Release builds are signed with your upload key when `keystore.properties` exists in the project root
+(gitignored: `storeFile`, `storePassword`, `keyAlias`, `keyPassword`); otherwise with the debug key,
+which installs for testing but is not accepted by Google Play. `./gradlew bundleStandardRelease`
+builds the `.aab` for Play.
 
 The test set is generated, not collected: `tools/testset/screens.html` draws fake screens with
 labelled values and `tools/testset/generate.ps1` renders them in headless Chrome. Push them to the
@@ -135,7 +137,7 @@ phone, then open Settings → Developer → Benchmark → Run, and export the CS
 ```sh
 powershell tools/testset/generate.ps1 -PerType 15
 adb push tools/testset/out/. /data/local/tmp/bench/
-adb shell "run-as com.sharesafe.app sh -c 'mkdir -p files/benchmark && cp /data/local/tmp/bench/* files/benchmark/'"
+adb shell "run-as com.shivamraj.sharesafe sh -c 'mkdir -p files/benchmark && cp /data/local/tmp/bench/* files/benchmark/'"
 ```
 
 ### How detection works
