@@ -111,10 +111,24 @@ data class ExtendedColors(
     /** Paper and ink of the small "document" illustrations. */
     val paper: Color,
     val ink: Color,
+    /** The Home hero: an ink panel on the paper page (the redaction desk), with a mint action. */
+    val heroPanel: Color,
+    val onHeroPanel: Color,
+    val onHeroPanelVariant: Color,
+    val heroAction: Color,
+    val onHeroAction: Color,
 )
 
-private val LightExtended = ExtendedColors(glow = Color(0xFF2E9E86), scan = Color(0xFF19B48C), paper = Color.White, ink = Color(0xFF1B1C19))
-private val DarkExtended = ExtendedColors(glow = Color(0xFF8AD6C0), scan = Color(0xFF5FE3BC), paper = Color(0xFF3A3E3B), ink = Color(0xFF050605))
+private val LightExtended = ExtendedColors(
+    glow = Color(0xFF5FE3BC), scan = Color(0xFF19B48C), paper = Color.White, ink = Color(0xFF1B1C19),
+    heroPanel = Color(0xFF1E2421), onHeroPanel = Color(0xFFF2F0EA), onHeroPanelVariant = Color(0xFFC3C8C2),
+    heroAction = Color(0xFF8AD6C0), onHeroAction = Color(0xFF00382D),
+)
+private val DarkExtended = ExtendedColors(
+    glow = Color(0xFF8AD6C0), scan = Color(0xFF5FE3BC), paper = Color(0xFF3A3E3B), ink = Color(0xFF050605),
+    heroPanel = Color(0xFF1B2F29), onHeroPanel = Color(0xFFE4E3DE), onHeroPanelVariant = Color(0xFFB7C6BF),
+    heroAction = Color(0xFF8AD6C0), onHeroAction = Color(0xFF00382D),
+)
 
 val LocalExtendedColors = staticCompositionLocalOf<ExtendedColors> { error("ShareSafeTheme not applied") }
 

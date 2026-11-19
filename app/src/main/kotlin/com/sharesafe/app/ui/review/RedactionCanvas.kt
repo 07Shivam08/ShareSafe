@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +49,7 @@ import com.sharesafe.app.ui.theme.AppTheme
 import com.sharesafe.app.ui.theme.LocalReducedMotion
 import com.sharesafe.app.ui.theme.Motion
 import com.sharesafe.app.ui.theme.color
+import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
 
@@ -105,18 +104,21 @@ fun RedactionCanvas(
     // Status motion: composed only while scanning, so the loop stops by itself.
     val sweep = if (scanning && !reduced) rememberSweep() else null
 
-    // Feedback: each box fades between hidden (1) and shown (0) instead of snapping.
+    // Feedback: a box fades between hidden (1) and shown (0) instead of snapping. One effect for
+    // all boxes; a new box starts at its target, so results arriving start no animations at all.
     val levels = remember { HashMap<String, Animatable<Float, AnimationVector1D>>() }
-    detections.forEach { d ->
-        key(d.id) {
-            val level = remember { levels.getOrPut(d.id) { Animatable(if (d.masked) 1f else 0f) } }
-            LaunchedEffect(d.masked) {
-                val target = if (d.masked) 1f else 0f
-                if (reduced) level.snapTo(target) else level.animateTo(target, Motion.effects())
+    LaunchedEffect(detections, reduced) {
+        val ids = HashSet<String>(detections.size * 2)
+        for (d in detections) {
+            ids += d.id
+            val target = if (d.masked) 1f else 0f
+            val level = levels.getOrPut(d.id) { Animatable(target) }
+            if (level.value != target) {
+                if (reduced) level.snapTo(target) else launch { level.animateTo(target, Motion.effects()) }
             }
         }
+        levels.keys.retainAll(ids)
     }
-    SideEffect { levels.keys.retainAll(detections.mapTo(HashSet()) { it.id }) }
 
     BoxWithConstraints(modifier) {
         val boxW = constraints.maxWidth.toFloat()
@@ -124,6 +126,20 @@ fun RedactionCanvas(
         val fit = if (imageWidth > 0 && imageHeight > 0) min(boxW / imageWidth, boxH / imageHeight) else 1f
         val fitOffset = Offset((boxW - imageWidth * fit) / 2f, (boxH - imageHeight * fit) / 2f)
         val center = Offset(boxW / 2f, boxH / 2f)
+        // Same padded shape the renderer paints, so the preview matches the output. Built once per
+        // layout and result set; the draw pass below only reads them.
+        val shapes = remember(detections, fit, fitOffset) {
+            detections.map { d ->
+                val parts = d.quads.map { raw ->
+                    val pts = MaskGeometry.paddedQuad(raw).points.map { Offset(fitOffset.x + it.x * fit, fitOffset.y + it.y * fit) }
+                    val path = Path().apply {
+                        moveTo(pts[0].x, pts[0].y); for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y); close()
+                    }
+                    path to Offset(pts.sumOf { it.x.toDouble() }.toFloat() / pts.size, pts.sumOf { it.y.toDouble() }.toFloat() / pts.size)
+                }
+                MaskShape(d, d.category.color(), parts)
+            }
+        }
 
         fun screenToImage(p: Offset): Pt {
             val content = center + (p - center - pan) / zoom
@@ -259,22 +275,16 @@ fun RedactionCanvas(
                     )
                 }
                 val w = stroke / zoom
-                for (d in detections) {
+                for (shape in shapes) {
+                    val d = shape.detection
                     val p = stampProgress?.invoke(d) ?: 1f
                     if (p <= 0f) continue
                     // Lands from 1.15x with a small overshoot, fading in over the first half.
                     val s = 1.15f - 0.15f * EaseOutBack.transform(p)
                     val appear = (p * 2f).coerceAtMost(1f)
                     val hidden = levels[d.id]?.value ?: if (d.masked) 1f else 0f
-                    val c = d.category.color()
-                    for (raw in d.quads) {
-                        // Same padded shape the renderer paints, so the preview matches the output.
-                        val q = MaskGeometry.paddedQuad(raw)
-                        val pts = q.points.map { Offset(fitOffset.x + it.x * fit, fitOffset.y + it.y * fit) }
-                        val path = Path().apply {
-                            moveTo(pts[0].x, pts[0].y); pts.drop(1).forEach { lineTo(it.x, it.y) }; close()
-                        }
-                        val pivot = Offset(pts.sumOf { it.x.toDouble() }.toFloat() / pts.size, pts.sumOf { it.y.toDouble() }.toFloat() / pts.size)
+                    val c = shape.color
+                    for ((path, pivot) in shape.parts) {
                         scale(s, pivot) {
                             if (hidden > 0f) {
                                 drawPath(path, Color.Black.copy(alpha = 0.92f * hidden * appear))
@@ -314,6 +324,9 @@ fun RedactionCanvas(
         }
     }
 }
+
+/** A box's screen-space paths (one per quad) with the point each lands around. */
+private class MaskShape(val detection: Detection, val color: Color, val parts: List<Pair<Path, Offset>>)
 
 private const val MAX_ZOOM = 6f
 private const val DOUBLE_TAP_ZOOM = 2.5f

@@ -107,6 +107,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.semantics
@@ -185,6 +188,8 @@ fun ReviewScreen(
             onUndo = { current?.let { vm.undoDraw(it.key) } },
             enabled = state.allReady && state.busy == null,
             busyLabel = state.busy?.let { stringResource(it.label) },
+            // Grows by one each time an image finishes its stamp-in: the Share button answers it.
+            readyPulse = state.items.count { it.stamped },
             onShare = vm::share,
             onSave = {
                 if (android.os.Build.VERSION.SDK_INT < 29) storagePermission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
@@ -355,6 +360,9 @@ private fun ReviewPage(
     val latestOnLanding by rememberUpdatedState(onLanding)
     LaunchedEffect(item.key, stamping) {
         if (!stamping) return@LaunchedEffect
+        // Results arriving is the heaviest frame (chips, header, boxes appear). Let it and the next
+        // one render first, so the stamp-in's first step lands on time instead of skipping ahead.
+        if (!reduced && timeline.count > 0) repeat(2) { withFrameNanos { } }
         // Its own job: a tap's snapTo cancels only this animation, not the collector below.
         if (reduced || timeline.count == 0) clock.snapTo(end)
         else launch { clock.animateTo(end, tween(timeline.totalMs, easing = LinearEasing)) }
@@ -522,7 +530,20 @@ private fun ReviewControls(
     onShare: () -> Unit,
     onSave: () -> Unit,
     compact: Boolean = false,
+    readyPulse: Int = 0,
 ) {
+    // End of the signature moment: when an image's boxes have all landed, Share gives one small
+    // pop to say "ready". Only on an increase, never on first composition; none with reduced motion.
+    val reduced = LocalReducedMotion.current
+    val pop = remember { Animatable(1f) }
+    var lastPulse by remember { mutableIntStateOf(readyPulse) }
+    LaunchedEffect(readyPulse) {
+        val grew = readyPulse > lastPulse
+        lastPulse = readyPulse
+        if (!grew || reduced) return@LaunchedEffect
+        pop.animateTo(1.06f, tween(110, easing = Motion.EmphasizedDecelerate))
+        pop.animateTo(1f, Motion.playful())
+    }
     Column {
         if (!compact) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -574,7 +595,14 @@ private fun ReviewControls(
                 onClick = onShare,
                 enabled = enabled,
                 interactionSource = shareTouch,
-                modifier = Modifier.weight(1f).heightIn(min = side).pressScale(rememberPressScale(shareTouch)),
+                modifier = Modifier.weight(1f).heightIn(min = side).let { m ->
+                    val press = rememberPressScale(shareTouch)
+                    m.graphicsLayer {
+                        val k = press.value * pop.value
+                        scaleX = k
+                        scaleY = k
+                    }
+                },
                 contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
             ) {
                 Icon(AppIcons.Share, null, Modifier.size(20.dp))

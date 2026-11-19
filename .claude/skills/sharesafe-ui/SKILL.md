@@ -39,8 +39,15 @@ Schibsted Grotesk variable font, `res/font/schibsted_grotesk.ttf` (176 KB, OFL; 
 - **Shape**: buttons full; the Review category chips are a set of options, so 8; grouped sections
   16; the review image frame is the hero at 28 with 8 padding, so the image inside is clipped at
   20; sheets 28.
-- **Atmosphere**: one soft glow (the `glow` token, derived from primary) behind the Home hero, off
-  on the LOW tier. Nothing else.
+- **Hero panel** (v2, user feedback "still lacks something"): the Home hero is an ink panel on the
+  paper page (`heroPanel` / `onHeroPanel` tokens), the one strong contrast block in the app; its
+  action is mint (`heroAction`, the inverse-primary pair, so contrast holds on ink). Elsewhere
+  the main action stays primary green.
+- **Atmosphere**: one soft glow (the `glow` token, derived from primary) behind the hero's
+  document mark, off on the LOW tier. Nothing else.
+- **Words** (v2, user feedback "too much text"): say it once. Onboarding carries the privacy
+  promise and the full how-to; Home shows no fact pills, a one-line hero body and the share route
+  as three pictures with 2-3 words each.
 
 ## Signature moment: scan and stamp (Review screen)
 
@@ -59,6 +66,9 @@ android-ui-craft motion.md, drawn inside RedactionCanvas's existing draw pass (n
    a tap skips ahead). The header's "N details hidden" counts up as masks land (`RollingNumber` fed
    by `landed`, brand role, tabular). Taps go through RedactionCanvas's existing tap handler, which
    snaps the clock to the end before doing anything else.
+   It starts two frames after the results are laid out (that frame is the heaviest), so its first
+   step is on time. Mask paths are built once per layout, never per frame; box fades share one
+   effect. When it ends, Share gives one small pop (`Motion.playful()`): the peak ends on "ready".
 3. **Reduced motion**: no sweep; the pill shows a small standard `LinearProgressIndicator` under its
    label; masks appear at once; one `Confirm`.
 
@@ -74,10 +84,9 @@ android-ui-craft motion.md, drawn inside RedactionCanvas's existing draw pass (n
 
 ## Screens
 
-- **Home**: focal point = "Choose screenshots" with the brand headline above it and the glow behind
-  it. "How it works" is a real three-step sequence (numbers allowed) with small ShareSafe vector
-  illustrations instead of icons in circles. The model card appears only when the model is not
-  ready; when ready it becomes one quiet status line. Recent items as a thumbnail row.
+- **Home**: focal point = the ink hero (headline, document mark, one line, "Choose screenshots").
+  Then the model card (only while the model is not ready), recent items as a thumbnail row, and the
+  share route as three equal picture tiles (a real sequence, secondary, so equal sizes are right).
 - **Review**: focal point = the image (hero frame). Category chips and controls below it, never
   over it. Exactly one filled primary action: Share. Save stays tonal.
 - **Settings**: grouped sections on one tonal step, sentence-case section labels, no card per

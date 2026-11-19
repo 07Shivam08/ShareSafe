@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -23,7 +24,12 @@ enum class DocArt { SHARE, SCAN, STAMPED }
  * light and dark; decorative only (no semantics).
  */
 @Composable
-fun DocIllustration(art: DocArt, modifier: Modifier = Modifier, tiltDegrees: Float = 0f) {
+fun DocIllustration(
+    art: DocArt,
+    modifier: Modifier = Modifier,
+    tiltDegrees: Float = 0f,
+    paperColor: Color = AppTheme.colors.paper,
+) {
     val c = MaterialTheme.colorScheme
     val x = AppTheme.colors
     Canvas(modifier) {
@@ -36,7 +42,7 @@ fun DocIllustration(art: DocArt, modifier: Modifier = Modifier, tiltDegrees: Flo
         val r = CornerRadius(pw * 0.08f)
         val line = pw * 0.07f
         rotate(tiltDegrees, paper.center) {
-            drawRoundRect(x.paper, paper.topLeft, paper.size, r)
+            drawRoundRect(paperColor, paper.topLeft, paper.size, r)
             drawRoundRect(c.outlineVariant, paper.topLeft, paper.size, r, style = Stroke(width = line * 0.35f))
             // Five lines of "text", of varied length.
             val left = paper.left + pw * 0.16f

@@ -12,8 +12,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,8 +29,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -59,11 +59,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.sharesafe.app.BuildConfig
 import com.sharesafe.app.R
 import com.sharesafe.app.data.history.HistoryEntity
 import com.sharesafe.app.data.history.HistoryRepository
@@ -73,7 +73,6 @@ import com.sharesafe.app.ui.AppViewModel
 import com.sharesafe.app.ui.components.AppIcons
 import com.sharesafe.app.ui.components.DocArt
 import com.sharesafe.app.ui.components.DocIllustration
-import com.sharesafe.app.ui.components.SectionCard
 import com.sharesafe.app.ui.components.SectionLabel
 import com.sharesafe.app.ui.components.pressScale
 import com.sharesafe.app.ui.components.rememberPressScale
@@ -150,57 +149,58 @@ fun HomeScreen(
                     }
                 }
             }
-            item(key = "how") { HowItWorks() }
-            item(key = "facts") { PrivacyFacts(vm.budget.tier, modelReady = model == ModelState.READY) }
+            item(key = "steps") { StepsStrip() }
         }
     }
 }
 
 /**
- * The focal point: what the app does, and its one main action. A soft glow sits behind the
- * stamped-document mark (not behind the text); it is skipped on low-RAM phones.
+ * The focal point: an ink panel on the paper page (the redaction desk), with the stamped-document
+ * mark, one short line and the one main action in mint. A soft glow sits behind the mark (not behind
+ * the text); it is skipped on low-RAM phones.
  */
 @Composable
 private fun Hero(glow: Boolean, onPick: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val glowColor = AppTheme.colors.glow
+    val x = AppTheme.colors
     val touch = remember { MutableInteractionSource() }
     Box(
         Modifier
             .fillMaxWidth()
             .clip(AppShape.Hero)
-            .background(c.surfaceContainerLow)
+            .background(x.heroPanel)
             .padding(Spacing.Hero),
     ) {
         Column {
-            Text(stringResource(R.string.home_hero_title), style = MaterialTheme.typography.headlineMedium, color = c.onSurface)
-            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.home_hero_title), style = MaterialTheme.typography.headlineMedium, color = x.onHeroPanel)
+            Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(R.string.home_hero_body),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = c.onSurfaceVariant,
+                    color = x.onHeroPanelVariant,
                     modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.width(12.dp))
                 DocIllustration(
                     DocArt.STAMPED,
                     Modifier
-                        .size(80.dp)
+                        .size(72.dp)
                         .then(
                             // The glow sits behind the mark only; the hero's clip keeps it inside.
                             if (glow) Modifier.drawBehind {
-                                val r = 120.dp.toPx()
-                                drawCircle(Brush.radialGradient(listOf(glowColor.copy(alpha = 0.16f), Color.Transparent), center, r), r, center)
+                                val r = 110.dp.toPx()
+                                drawCircle(Brush.radialGradient(listOf(x.glow.copy(alpha = 0.22f), Color.Transparent), center, r), r, center)
                             } else Modifier,
                         ),
                     tiltDegrees = 6f,
+                    paperColor = x.onHeroPanel,
                 )
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(20.dp))
             Button(
                 onClick = onPick,
                 interactionSource = touch,
+                colors = ButtonDefaults.buttonColors(containerColor = x.heroAction, contentColor = x.onHeroAction),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).pressScale(rememberPressScale(touch)),
             ) {
                 Icon(AppIcons.Photo, null, Modifier.size(20.dp))
@@ -211,29 +211,36 @@ private fun Hero(glow: Boolean, onPick: () -> Unit) {
     }
 }
 
-/** A real sequence (share in, scan, stamped), so each step gets its own small illustration and number. */
+/** The share-menu route in three pictures and a few words each (onboarding explains it fully). */
 @Composable
-private fun HowItWorks() {
-    SectionCard(stringResource(R.string.home_how_title), stringResource(R.string.home_how_hint)) {
-        Column(Modifier.padding(top = 4.dp, bottom = 8.dp)) {
+private fun StepsStrip() {
+    Column {
+        SectionLabel(stringResource(R.string.home_steps_title))
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             listOf(
-                DocArt.SHARE to R.string.home_how_step_1,
-                DocArt.SCAN to R.string.home_how_step_2,
-                DocArt.STAMPED to R.string.home_how_step_3,
-            ).forEachIndexed { i, (art, text) ->
-                Row(Modifier.padding(vertical = 6.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.size(56.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                        contentAlignment = Alignment.Center,
-                    ) { DocIllustration(art, Modifier.size(44.dp)) }
-                    Spacer(Modifier.width(16.dp))
+                DocArt.SHARE to R.string.home_step_share,
+                DocArt.SCAN to R.string.home_step_pick,
+                DocArt.STAMPED to R.string.home_step_send,
+            ).forEach { (art, label) ->
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(MaterialTheme.shapes.large)
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .padding(vertical = 16.dp, horizontal = 8.dp)
+                        .semantics(mergeDescendants = true) {},
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    DocIllustration(art, Modifier.size(48.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text(
-                        "${i + 1}",
-                        style = MaterialTheme.typography.headlineSmall,
+                        stringResource(label),
+                        style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.width(24.dp),
+                        textAlign = TextAlign.Center,
                     )
-                    Text(stringResource(text), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -274,38 +281,6 @@ private fun ModelCard(state: ModelState, onPrepare: () -> Unit) {
             if (state == ModelState.DOWNLOADING) CircularProgressIndicator(Modifier.size(28.dp))
             else FilledTonalButton(onClick = onPrepare) {
                 Text(stringResource(if (state == ModelState.NOT_DOWNLOADED) R.string.action_download else R.string.action_retry))
-            }
-        }
-    }
-}
-
-/** Facts, not buttons: quiet pills in neutral colours (the accent stays for the main action). */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun PrivacyFacts(tier: DeviceTier, modelReady: Boolean) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val facts = buildList {
-            add(R.string.home_chip_on_device)
-            add(R.string.home_chip_no_uploads)
-            add(R.string.home_chip_location_removed)
-            add(R.string.home_chip_solid_masks)
-            if (BuildConfig.AIRGAPPED) add(R.string.home_chip_no_internet)
-            if (modelReady) add(R.string.home_chip_model_ready)
-            add(
-                when (tier) {
-                    DeviceTier.LOW -> R.string.home_chip_mode_low
-                    DeviceTier.MID -> R.string.home_chip_mode_mid
-                    DeviceTier.HIGH -> R.string.home_chip_mode_high
-                },
-            )
-        }
-        facts.forEach { label ->
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = CircleShape) {
-                Row(Modifier.padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(AppIcons.Check, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
             }
         }
     }
