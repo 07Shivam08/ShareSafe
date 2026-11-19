@@ -1,147 +1,180 @@
-# ShareSafe: an on-device screenshot redactor for Android
+# ShareSafe
 
-Before you send a screenshot, share it to ShareSafe first. On the phone, with nothing uploaded, it finds
-card numbers, bank accounts, IDs, OTPs, phone numbers, emails, addresses, faces and payment QR codes,
-covers them with **solid** masks, strips hidden photo data, and passes the clean image on to WhatsApp
-(or wherever you were sending it).
+**Hide what matters before you share.** ShareSafe is an Android app that finds the private details
+in a screenshot (card and account numbers, IDs, names, OTPs, phone numbers, emails, addresses,
+faces, payment QR codes) and covers them with solid black boxes, **entirely on your phone**.
+Nothing is uploaded and there are no accounts. You don't need to open the app first: share a
+screenshot to it from any app.
 
 `Screenshot → Share → "Redact with ShareSafe" → check the boxes → Share safely`
 
-## Why it's different
-- **Lives in the share menu.** No new habit, no importing images into another app.
-- **Checksums, not guesses.** A 16-digit number is a card only if it passes **Luhn**; IBANs must pass
-  **mod-97**, US routing numbers the **ABA** checksum, Aadhaar the **Verhoeff** check. Account numbers
-  and OTPs need a nearby label ("A/c", "OTP", "verification code"), checked geometrically (same row or the line above).
-- **Solid masks, never blur.** Blurred text can sometimes be recovered. Masks are solid fills on a
-  re-encoded PNG, so the original pixels are gone.
-- **Hidden data removed.** Every output is re-encoded, then checked chunk-by-chunk for EXIF/text/time
-  metadata; if any is found the image is not shared (fail closed).
-- **Fully on-device.** ML Kit text recognition, entity extraction, face detection and barcode scanning.
-  No accounts, no analytics, no crash reporters. Originals are deleted as soon as you've shared.
-- **Light.** Built to run smoothly on 4 GB and 6 GB RAM phones (see below).
+<p>
+  <img src="docs/screenshots/home.png" width="19%" alt="Home screen" />
+  <img src="docs/screenshots/scanning.png" width="19%" alt="A screenshot being scanned" />
+  <img src="docs/screenshots/review.png" width="19%" alt="Private details covered" />
+  <img src="docs/screenshots/home-dark.png" width="19%" alt="Home screen in dark mode" />
+  <img src="docs/screenshots/onboarding.png" width="19%" alt="First-run screen" />
+</p>
 
-## How detection works
-```
-decode (memory-capped) → OCR (ML Kit, bundled) → TextIndex (text ↔ pixel boxes)
-   → [ML Kit entities + checksum/keyword detectors]  ∥  [faces + QR/barcodes]
-   → merge (one box, strongest label) → policy (your settings) → review → solid masks → PNG → share
-```
-| Detector | Rule |
-|---|---|
-| Card | 13–19 digits, **Luhn**, already-masked `•••• 1234` ignored |
-| IBAN (EU) | country length + **mod-97 = 1** |
-| Routing (US) | 9 digits near "routing/ABA/RTN" + **ABA checksum** |
-| SSN (US) | `AAA-GG-SSSS`, invalid areas/groups/serials rejected |
-| Aadhaar (IN) | 12 digits, **Verhoeff**, first digit 2–9 |
-| PAN / IFSC / UPI (IN) | format rules; UPI handles from a known list |
-| Account number | 9–18 digits **only near** "A/c", "Account", "Konto", "Conto"… |
-| OTP | 4–8 digits **only near** "OTP", "code", "verification", "do not share"… (not "PIN code") |
-| Passport / ID | near "Passport", "ID No", "Document No"… |
-| Email / phone | regex fallbacks (so the airgapped build still finds them) |
-| Address | house number + street word ("97 Hauptstrasse", "12, MG Road", "Flat 302"), postcodes ("IL 62704", "NW1 6XE"), or any address-shaped line under "Address", "Deliver to", "Ship to"… (a city + number alone never counts) |
+<sub>All screenshots use made-up data.</sub>
 
-All detection rules live in the `:core:domain` module: plain Kotlin with no Android dependency and
-205 unit tests (`./gradlew :core:domain:test`, a few seconds on the JVM).
+## Download
 
-## Project structure
-```
-core/domain/            pure Kotlin module (the compiler forbids android.* here)
-  detectors/            one class per rule (Luhn, IBAN, Aadhaar, OTP, …) + DetectorRegistry
-  text/                 TextIndex (OCR lines → char offsets → word boxes), KeywordProximity
-  model/ perf/ bench/   Detection types, PerformanceBudget (4/6/8 GB tiers), benchmark metrics
-  DetectionMerger, Policy
-app/
-  data/                 Android side: ML Kit engines, image decode/mask/encode, Room history,
-                        DataStore settings, sharing. Flavour-specific engines in src/standard, src/airgapped
-  di/                   Hilt modules
-  ui/navigation/        Screen (destinations), NavState (back stack), AppRoot (host)
-  ui/<feature>/         home, review, history, settings, onboarding, benchmark: screen + ViewModel
-  ui/components/        shared building blocks, icons, adaptive layout, enum labels
-  ui/theme/             colours, type scale, spacing
-  res/values/strings.xml  every visible text (translatable)
-```
+Get **`ShareSafe.apk`** from the [latest release](https://github.com/07Shivam08/ShareSafe/releases/latest).
+It works on almost every phone from about 2017 on. For a very old phone, take
+`ShareSafe-universal.apk` instead. Android 8.0 or newer is required.
 
-### The address model: nothing to set up
-The standard build uses Google's free on-device ML Kit entity model for street addresses. The app
-downloads it by itself on first launch (a few MB, once); you never pick or add a model. It is a
-second opinion: the app's own `AddressDetector` finds addresses without it, so without internet (or
-in the airgapped build, which has no internet permission) addresses are still found.
+**Installing** (the app is not on the Play Store, so Android asks a few questions):
+1. Open the downloaded file. If asked, allow installing apps from that source (your browser,
+   WhatsApp or Files), then go back.
+2. If Play Protect says the app is unknown, tap **More details → Install anyway**. It says this
+   for every app that doesn't come from the Play Store.
+3. Open ShareSafe once while online: it downloads a small address-reading model (a few MB, once).
+   After that everything works offline.
 
-## Results (fill in with real runs)
-Generate the fake test set, push it to the phone, then Settings → Benchmark → Run → Export CSV.
+There is also **`ShareSafe-airgapped.apk`**: the same app with **no internet permission at all**.
+It finds addresses with its own rules instead of the downloaded model.
 
-| Device (year, RAM) | Flavour | Set | Time / image | Recall | Recall without addresses | Precision | Leak rate | False masks / image |
-|---|---|---|---|---|---|---|---|---|
-| Android emulator, API 36, 4 GB (LOW tier)* | standard, address model not downloaded | tuning (84) | 0.75–2.6 s | 81.4% | 98.8% (166/168) | 100% | 18.6% | 0.00 |
-| Android emulator, API 36, 4 GB (LOW tier)* | standard, address model not downloaded | held-out (21) | 0.79–2.7 s | 82.4% | 100% (42/42) | 100% | 17.6% | 0.00 |
-| **Realme 12x (RMX3998), 2024, 6 GB, Android 16 (MID tier), release build** | standard, address model ready | tuning (84) | 0.60 s | 97.5% | 98.2% (165/168) | 98.2% | 2.5% | 0.05 |
-| **Realme 12x (RMX3998), 2024, 6 GB, Android 16 (MID tier), release build** | standard, address model ready | held-out (21) | 0.59 s | 100% | 100% (42/42) | 98.1% | 0.0% | 0.05 |
-| **Realme 12x (RMX3998), 2024, 6 GB, Android 16 (MID tier), release build** | airgapped (no model, no internet permission) | tuning (84) | 0.58 s | 97.1% | 97.6% (164/168) | 100% | 2.9% | 0.00 |
-| **Realme 12x (RMX3998), 2024, 6 GB, Android 16 (MID tier), release build** | airgapped (no model, no internet permission) | held-out (21) | 0.58 s | 100% | 100% (42/42) | 100% | 0.0% | 0.00 |
-| real phone, 4 GB | standard | … | … | … | … | … | … | … |
+## How to use it
 
-\* Emulator timings swing with host load and Windows background throttling; only real phones count for speed.
-Every leak in these runs is an address (needs the one-time entity model) except two emails OCR misread
-(`tbecker@inbox.example` read with the `@` missing; one word box narrower than its text).
-Raw CSV: `tools/testset/results_emulator_4gb.csv`.
-Realme 12x: per stage OCR ~0.15 s, address model ~0.02 s, rules ~2 ms, faces + QR ~0.52 s (they run in
-parallel with the text steps). Addresses: 43/45 found in both builds. Remaining wrong boxes (standard
-only, 5 in 105 images) come from the address model starting an address one word early, inside the
-recipient's name. Raw CSVs: `tools/testset/results_realme12x_6gb.csv`, `…_airgapped.csv`.
+1. **Share a screenshot to ShareSafe.** In any app, tap Share and pick *Redact with ShareSafe*.
+   Or open ShareSafe and tap *Choose screenshots* (up to 10 at once).
+2. **Watch it scan.** A line sweeps over the image while it is read on your phone. Then the black
+   boxes land on every private detail it found.
+3. **Check the boxes.**
+   - Tap a box to hide or show it.
+   - Use the chips at the top (*ID · 4*, *Name · 3*) to hide or show a whole kind at once.
+   - Missed something? Switch to **Draw box** and drag over it. The box snaps to whole words.
+     Pinch or double-tap to zoom; tap a box you drew to remove it; *Undo* brings it back.
+   - Long-press a box to see why it was found.
+4. **Share safely** sends the covered copy straight on to WhatsApp (or wherever you were going),
+   or save it to your gallery. The original is deleted from the app right away.
 
-Found only on the real phone, and fixed:
-- R8 removed ML Kit's reflective constructors, so in release builds no ML Kit client could start
-  (debug and unit tests were fine). Fixed with a keep rule plus a build check that fails the release
-  build if it happens again.
-- With the address model active, ML Kit called transaction references ("Ref 5756843843",
-  "UPI/154809068112/…") phone numbers: contact precision 52.6% → 100% after requiring a phone label
-  for model-only phone spans (`EntityGate`), with recall unchanged. Overall precision 74.6% → 98.1%.
-- Addresses relied only on the model (so the airgapped build found none, and the model often kept only
-  the city line of an address). `AddressDetector` (house number + street word, postcodes, address
-  labels like "Deliver to") raised address recall 82.2% → 95.6% (held-out 77.8% → 100%), and the
-  airgapped build from 0% → 95.6% with no wrong boxes.
+### What gets hidden
 
-Before → after tuning on the first run (PRD phase 7: "fix the worst detectors, report before and after"):
-account recall 96.7% → 100%, contact recall 90.3% → 97.2%, precision 95.8% → 100%, false masks/image 0.08 → 0.00.
-Fixes: OCR-noise-tolerant email, IFSC/IBAN with `o` read for `0`, reference numbers ("Ref", "UTR", "UPI/…/")
-no longer flagged as phones or Aadhaar. Each case is a regression test in `OcrNoiseTest` / `BenchmarkFixesTest`.
+| Kind | Examples | How it is found |
+|---|---|---|
+| Card | 16-digit card numbers | must pass the **Luhn** checksum; `•••• 1234` is left alone |
+| Account | bank account, IBAN, US routing, IFSC, UPI ID | **mod-97** (IBAN), **ABA** checksum (routing), format rules, or a nearby "A/c" / "Account" label |
+| ID | Aadhaar, PAN, SSN, passport, and numbers labelled *Roll No*, *Enrollment No*, *Login ID*, *Customer ID*, *Policy No*… | **Verhoeff** (Aadhaar), format rules, or the label next to it |
+| Name | after *Name*, *Student Name*, *Father Name*, *Account holder*, *Deliver to*… | the label, never a guess (*Bank Name: HDFC* is not a person) |
+| OTP | 4–8 digit codes | only near "OTP", "code", "verification" |
+| Contact | phone numbers, emails | patterns, plus a phone label for numbers that could be references |
+| Address | "12, MG Road", "Flat 302", postcodes, lines under *Deliver to* / *Address* | house number + street word, postcodes, labels (+ the on-device model in the standard app) |
+| Face | photos of people | ML Kit face detection (off by default: chats are full of profile photos) |
+| QR | payment QR codes and barcodes | ML Kit barcode scanning |
 
-Held-out images (every 5th, never looked at while tuning) are reported separately.
-
-## Runs smoothly on 4 GB / 6 GB phones
-One `PerformanceBudget` (picked from the phone's RAM) controls every memory-hungry step:
-ML models run one at a time on 4 GB phones; detection images are capped; very tall scrolling screenshots
-are scanned in strips; previews are GPU (hardware) bitmaps and only the visible page is in memory;
-several images are processed one by one; ML models are released when the app goes to the background.
-No `largeHeap`, no image or icon libraries, R8 + resource shrinking, per-ABI APKs. Details: `docs/PRD.md` §6.1.
+A value found once is hidden **everywhere** it appears in the image (receipts often repeat your
+name or ID in a remark line). Amounts and transaction numbers stay visible by default (a payment
+receipt is usually shared to show them); turn them on in Settings if you want them hidden.
 
 ## Privacy
-- Everything runs on the phone. Images never leave it.
-- **standard** flavour downloads one thing, once: ML Kit's English entity-extraction model (a few MB),
-  used to find addresses. Nothing else uses the network.
-- **airgapped** flavour has **no INTERNET permission** at all (the build fails if a library adds it back).
-  It relies on OCR + the checksum/keyword detectors.
-- History (optional, on by default) keeps only the masked copy and counts, never the original.
 
-## Build & install
-Requirements: JDK 17 (Android Studio's bundled JBR is fine), Android SDK 37. Open in a 2026 Android Studio
-(AGP 9.5 needs it) or use the command line:
+- **Everything runs on the phone.** Images never leave it. No accounts, no analytics, no crash
+  reporters.
+- **Solid masks, never blur.** Blurred text can sometimes be recovered. ShareSafe paints solid
+  boxes and re-encodes the image, so the covered pixels are gone.
+- **Hidden photo data removed.** Every output is re-encoded and checked for EXIF, location and
+  text metadata; if any were found, the image would not be shared.
+- **Originals are deleted** as soon as you share or leave. History (optional) keeps only the
+  covered copy.
+- The standard app downloads one thing, once: Google's on-device address model (ML Kit entity
+  extraction). The airgapped app has no internet permission, and its build fails if a library
+  tries to add one.
+
+## How well it works
+
+Measured on a **Realme 12x** (6 GB RAM, Android 16) with the release build, on 120 made-up
+screenshots of 8 kinds (bank apps, cards, chats, deliveries, EU banks, ID cards, OTP messages,
+fee receipts). Every 5th image was held out and never looked at while tuning.
+
+| | Found (recall) | Correct boxes (precision) | Details missed (leak rate) | Time per image |
+|---|---|---|---|---|
+| All 120 screenshots | **99.8%** (412 of 413 details) | 97.7% | 0.2% | 0.6 s |
+| Held-out 24 only | 100% | 97.7% | 0% | 0.6 s |
+
+By kind: cards, accounts, names, OTPs, contacts and addresses 100%; IDs 98.7% (the one miss).
+Raw results: [`tools/testset/results_realme12x_6gb.csv`](tools/testset/results_realme12x_6gb.csv).
+An earlier run of the airgapped build (105 screenshots, before names were added) found 97.1% on the
+tuning set and 100% on the held-out set, with no wrong boxes: [`results_realme12x_6gb_airgapped.csv`](tools/testset/results_realme12x_6gb_airgapped.csv).
+
+**Built for 4 GB and 6 GB phones.** One `PerformanceBudget`, picked from the phone's RAM, decides
+how big images may be, how many ML models run at once and how many previews stay in memory.
+Several screenshots are processed one at a time. No `largeHeap`, no image libraries, R8 shrinking,
+per-ABI APKs (about 20 MB). On the Realme 12x the whole flow ran with 2–3% late frames at 120 Hz.
+
+## Design
+
+The look is called *the redaction desk*: paper-like surfaces, ink-black masks, one deep "safe"
+green. Headlines use [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), a
+typeface made for a news publisher (OFL licence, bundled). The one memorable moment is on the
+review screen: the scan line, then the boxes stamping in one by one with a light vibration tick,
+the count rolling up, and the Share button answering "ready". Everything else stays quiet.
+Motion respects the system *Remove animations* setting, and every screen works in light and dark.
+
+The design rules live in [`.claude/skills/sharesafe-ui/SKILL.md`](.claude/skills/sharesafe-ui/SKILL.md).
+
+## Build it yourself
+
+Requirements: JDK 17 (Android Studio's bundled JBR is fine) and Android SDK 37. A 2026 Android
+Studio opens the project (AGP 9.5), or use the command line:
+
+```sh
+./gradlew :core:domain:test            # 265 unit tests for every detector, a few seconds on the JVM
+./gradlew installStandardDebug         # or installAirgappedDebug
+./gradlew assembleStandardRelease      # APKs in app/build/outputs/apk/standard/release
 ```
-./gradlew installStandardDebug          # or installAirgappedDebug
-./gradlew assembleStandardRelease       # per-ABI APKs in app/build/outputs/apk/standard/release
-```
-Test set: `tools/testset/generate.ps1` renders fake screens in headless Chrome and writes labels automatically.
-```
+
+Release builds are signed with the debug key for now. Phones only accept an update signed with the
+same key, so use your own key before publishing anywhere permanent.
+
+The test set is generated, not collected: `tools/testset/screens.html` draws fake screens with
+labelled values and `tools/testset/generate.ps1` renders them in headless Chrome. Push them to the
+phone, then open Settings → Developer → Benchmark → Run, and export the CSV.
+
+```sh
 powershell tools/testset/generate.ps1 -PerType 15
 adb push tools/testset/out/. /data/local/tmp/bench/
 adb shell "run-as com.sharesafe.app sh -c 'mkdir -p files/benchmark && cp /data/local/tmp/bench/* files/benchmark/'"
 ```
 
-## Limits, stated honestly
-- Handwriting and very small or stylised text may not be read by OCR. Use "Draw box" on the review screen.
-- Names and dates of birth are not detected automatically yet (planned: on-device LLM, see `IDEAS.md`).
-- Addresses need the entity model (standard flavour); the airgapped build can't find them on its own.
-- Huge camera photos (> 16 MP on 4 GB phones) are reduced in size to fit in memory; you're told when it happens.
+### How detection works
+
+```
+decode (memory-capped) → OCR (ML Kit, bundled) → TextIndex (text ↔ pixel boxes)
+   → [checksum, label and layout detectors  +  ML Kit entities]  ∥  [faces + QR codes]
+   → repeated values → merge → your settings → review → solid masks → PNG → share
+```
+
+### Project structure
+
+```
+core/domain/        pure Kotlin module (no Android): every detector, TextIndex, merging,
+                    policy, performance budget, benchmark metrics, and their unit tests
+app/
+  data/             ML Kit engines, image decode / mask / encode, Room history, DataStore settings
+  di/               Hilt modules
+  ui/navigation/    destinations, back stack, shared-element transitions
+  ui/<feature>/     home, review, history, settings, onboarding, benchmark: screen + ViewModel
+  ui/components/    shared blocks, motion pieces (scan line, rolling number), illustrations
+  ui/theme/         colours, type, shapes, spacing, motion tokens
+docs/PRD.md         the product spec the app was built from
+tools/testset/      fake screenshot generator and benchmark results
+```
+
+## Limits
+
+- Handwriting and very small or stylised text may not be read. Use *Draw box*.
+- Names are found only next to a label (*Name*, *Father Name*…), never guessed from free text.
+- Huge camera photos are reduced in size on 4 GB phones; the app tells you when it happens.
+
+## Ideas for later
+
+More region packs (UK NI number, Canadian SIN, Brazilian CPF), a Quick Settings tile ("Redact last
+screenshot"), Hindi (Devanagari) text recognition as an optional download, an on-device language
+model for unlabelled details on high-end phones, and a baseline profile for faster first runs.
 
 ## Stack
-Kotlin 2.4 · Jetpack Compose (Material 3) · Hilt · Room · DataStore · Coroutines · ML Kit · AGP 9.5 / Gradle 9.9
+
+Kotlin 2.4 · Jetpack Compose (Material 3) · Hilt · Room · DataStore · Coroutines · ML Kit ·
+AGP 9.5 / Gradle 9.9

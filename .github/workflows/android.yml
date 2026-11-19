@@ -18,8 +18,8 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Unit tests (detectors, TextIndex, metrics, PNG metadata)
-        run: ./gradlew testStandardDebugUnitTest --stacktrace
+      - name: Unit tests (detectors, TextIndex, metrics: the :core:domain module)
+        run: ./gradlew :core:domain:test testStandardDebugUnitTest --stacktrace
 
       - name: Build both flavours (airgapped build fails if INTERNET sneaks into the manifest)
         run: ./gradlew assembleStandardDebug assembleAirgappedDebug --stacktrace

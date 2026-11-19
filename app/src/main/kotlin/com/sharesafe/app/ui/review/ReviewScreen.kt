@@ -115,6 +115,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.semantics
 import com.sharesafe.app.ui.components.RollingNumber
 import com.sharesafe.app.ui.components.StaggerTimeline
+import com.sharesafe.app.ui.components.SWEEP_HALF_MS
+import kotlinx.coroutines.delay
 import com.sharesafe.app.ui.components.pressScale
 import com.sharesafe.app.ui.components.rememberPressScale
 import com.sharesafe.app.ui.components.toggle
@@ -238,7 +240,9 @@ fun ReviewScreen(
                 navigationIcon = { IconButton(onClick = onClose) { Icon(AppIcons.Close, stringResource(R.string.cd_close)) } },
                 title = {
                     val scanningNow = currentItem == null ||
-                        currentItem.status == ItemStatus.COPYING || currentItem.status == ItemStatus.ANALYZING
+                        currentItem.status == ItemStatus.COPYING || currentItem.status == ItemStatus.ANALYZING ||
+                        // Results are in but the visible scan pass has not finished yet.
+                        (currentItem.status == ItemStatus.READY && !currentItem.stamped && landing[currentItem.key] == null)
                     when {
                         scanningNow -> Text(stringResource(R.string.review_scanning), style = MaterialTheme.typography.titleLarge)
                         state.allDone && !state.allReady -> Text(stringResource(R.string.review_open_failed), style = MaterialTheme.typography.titleLarge)
@@ -342,7 +346,17 @@ private fun ReviewPage(
     val reduced = LocalReducedMotion.current
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val scanning = item.status == ItemStatus.COPYING || item.status == ItemStatus.ANALYZING
+    val analysing = item.status == ItemStatus.COPYING || item.status == ItemStatus.ANALYZING
+    // The scan is the first half of the signature moment. A fast phone analyses a screenshot in
+    // ~0.6 s, which made the line flash past like a camera shutter; so the line always completes
+    // one pass (down and back up) once the image is on screen, then the boxes stamp in.
+    var scanPassDone by remember(item.key) { mutableStateOf(reduced || item.stamped) }
+    LaunchedEffect(item.key, item.info != null) {
+        if (scanPassDone || item.info == null) return@LaunchedEffect
+        delay(SCAN_PASS_MS)
+        scanPassDone = true
+    }
+    val scanning = analysing || (!scanPassDone && item.status == ItemStatus.READY && !item.stamped)
 
     // Signature moment (sharesafe-ui brief): boxes land in reading order, once per image.
     val rowPx = (item.info?.height ?: 1000) * 0.015f
@@ -355,7 +369,7 @@ private fun ReviewPage(
     val timeline = remember(order.size) { StaggerTimeline(order.size) }
     val end = timeline.totalMs.toFloat()
     val clock = remember(item.key) { Animatable(0f) }
-    val stamping = item.status == ItemStatus.READY && !item.stamped
+    val stamping = item.status == ItemStatus.READY && !item.stamped && scanPassDone
     val latestDetections by rememberUpdatedState(item.detections)
     val latestOnLanding by rememberUpdatedState(onLanding)
     LaunchedEffect(item.key, stamping) {
@@ -397,8 +411,12 @@ private fun ReviewPage(
             latestOnLanding(null)
         }
     }
-    val stampProgress: ((Detection) -> Float)? =
-        if (stamping) { d -> timeline.progress(clock.value, order[d.id] ?: 0) } else null
+    val stampProgress: ((Detection) -> Float)? = when {
+        stamping -> { d -> timeline.progress(clock.value, order[d.id] ?: 0) }
+        // Results arrived during the scan pass: keep the boxes back until they stamp in.
+        !item.stamped && item.status == ItemStatus.READY -> { _ -> 0f }
+        else -> null
+    }
 
     Box(
         Modifier
@@ -478,6 +496,9 @@ private fun ReviewPage(
 
 /** Haptic ticks while boxes land: the first few only, then quiet until the final confirm. */
 private const val MAX_TICKS = 6
+
+/** One full scan pass (down and back up, see [SWEEP_HALF_MS]) before the boxes stamp in. */
+private const val SCAN_PASS_MS = 2L * SWEEP_HALF_MS
 
 /** One chip per category. Scrolls sideways under a phone's top bar; wraps onto lines in the side panel. */
 @OptIn(ExperimentalLayoutApi::class)

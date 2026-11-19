@@ -57,7 +57,7 @@ recreation never replay it. Uses the `StampIn` recipe's timeline, clock and hapt
 android-ui-craft motion.md, drawn inside RedactionCanvas's existing draw pass (no second Canvas).
 
 1. **Scanning (status motion)** while the image is copied and analysed: a 2dp line with a soft glow
-   sweeps down and back over the **image area** (`rememberSweep` + `Modifier.scanSweep`, read in
+   sweeps down and back over the **image area**; it always completes one full pass (2 x 800 ms) once the image is shown, even when analysis finishes sooner (user feedback v2: a 0.6 s flash "looked like taking a photo, not scanning") (`rememberSweep` + `Modifier.scanSweep`, read in
    draw). The stage pill ("Reading text…") stays at the bottom, without its spinner. The sweep is a
    small animated draw, so it runs on every tier (performance.md rule 7).
 2. **Stamping (signature)** when results arrive: masks land in reading order (top to bottom, then

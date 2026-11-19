@@ -84,9 +84,12 @@ fun RollingNumber(value: Int, style: TextStyle, modifier: Modifier = Modifier, c
     }
 }
 
+/** Time for the scan line to travel from the top of the image to the bottom (or back). */
+const val SWEEP_HALF_MS = 800
+
 /** Status: 0..1..0 position of the scan line. Compose it only while scanning, so it stops. */
 @Composable
-fun rememberSweep(periodMs: Int = 1400): State<Float> =
+fun rememberSweep(periodMs: Int = SWEEP_HALF_MS): State<Float> =
     rememberInfiniteTransition(label = "sweep").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
