@@ -86,6 +86,10 @@
     <string name="mask_style_black">Solid black</string>
     <string name="mask_style_brand">Solid colour</string>
     <string name="mask_style_labelled">Solid with label</string>
+    <string name="mask_style_mosaic">Safe mosaic</string>
+    <string name="mask_style_frosted">Frosted</string>
+    <string name="mask_style_marker">Marker</string>
+    <string name="mask_style_erase">Erase</string>
 
     <!-- Scan progress (UI side of data.pipeline.Stage) -->
     <string name="stage_decoding">Opening image…</string>
@@ -122,7 +126,7 @@
     <string name="settings_amounts_title">Money amounts</string>
     <string name="settings_amounts_hint">Balances and transaction amounts</string>
     <string name="settings_mask_title">Mask style</string>
-    <string name="settings_mask_hint">Always a solid fill: blurred text can sometimes be recovered.</string>
+    <string name="settings_mask_hint">Every style covers the detail completely. Real blur and pixelation are never used: they can be undone.</string>
     <string name="settings_privacy_title">Privacy</string>
     <string name="settings_keep_history_title">Keep history</string>
     <string name="settings_keep_history_hint">Saves the masked copy only, never the original</string>
@@ -159,6 +163,13 @@
     <string name="settings_mask_hint_black">Plain black boxes</string>
     <string name="settings_mask_hint_brand">ShareSafe teal boxes, easy to spot as redacted</string>
     <string name="settings_mask_hint_labelled">Black boxes that say what was hidden, like \"CARD\"</string>
+    <string name="settings_mask_hint_mosaic">Looks pixelated, but the squares are random: nothing of the detail is left</string>
+    <string name="settings_mask_hint_frosted">A soft frosted patch in the colours around the detail</string>
+    <string name="settings_mask_hint_marker">A black marker stroke, as if crossed out by hand</string>
+    <string name="settings_mask_hint_erase">Painted over in the background colour, as if it was never there</string>
+    <string name="review_style_title">Hiding style</string>
+    <string name="review_style_hint">Applies to every image in this share. Set your default in Settings.</string>
+    <string name="cd_mask_style">Hiding style</string>
 
     <!-- Review -->
     <string name="review_scanning">Scanning on your phone…</string>

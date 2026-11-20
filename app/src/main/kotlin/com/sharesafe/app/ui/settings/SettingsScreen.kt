@@ -271,4 +271,8 @@ private fun maskHint(m: MaskStyle): Int = when (m) {
     MaskStyle.BLACK -> R.string.settings_mask_hint_black
     MaskStyle.BRAND -> R.string.settings_mask_hint_brand
     MaskStyle.LABELLED -> R.string.settings_mask_hint_labelled
+    MaskStyle.MOSAIC -> R.string.settings_mask_hint_mosaic
+    MaskStyle.FROSTED -> R.string.settings_mask_hint_frosted
+    MaskStyle.MARKER -> R.string.settings_mask_hint_marker
+    MaskStyle.ERASE -> R.string.settings_mask_hint_erase
 }

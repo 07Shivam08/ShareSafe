@@ -5,7 +5,20 @@ import com.sharesafe.app.domain.model.Category
 import com.sharesafe.app.domain.model.Detection
 import com.sharesafe.app.domain.model.SensitiveType
 
-enum class MaskStyle(val label: String) { BLACK("Solid black"), BRAND("Solid colour"), LABELLED("Solid with label") }
+/**
+ * How a hidden detail is covered. Every style replaces the pixels completely: the decorative ones
+ * (mosaic, frosted, erase) only look like their names and contain nothing from the hidden area
+ * (see [MaskPatterns]).
+ */
+enum class MaskStyle(val label: String) {
+    BLACK("Solid black"),
+    BRAND("Solid colour"),
+    LABELLED("Solid with label"),
+    MOSAIC("Safe mosaic"),
+    FROSTED("Frosted"),
+    MARKER("Marker"),
+    ERASE("Erase"),
+}
 
 data class RedactionSettings(
     val regions: Set<Region> = Region.entries.toSet(),

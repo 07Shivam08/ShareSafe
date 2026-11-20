@@ -4,7 +4,8 @@
 - Everything in domain/ (module :core:domain) stays plain Kotlin (no android.* imports) and is unit-tested.
 - Tests first for every detector and for TextIndex.
 - Privacy rules: never upload images, never add analytics/crash SDKs, never keep the original image.
-- Masks are solid fills. Never use blur or pixelation as a mask.
+- Masks never contain any pixel from the hidden area: every style first covers it with a hard-edged
+  fill; patterns only from a position seed (`MaskPatterns`). Never real blur or pixelation of content.
 - After a change: ./gradlew :core:domain:test, then ./gradlew installStandardDebug, then check
   `adb logcat -d | grep -i -E "sharesafe|AndroidRuntime"` for crashes.
 - Detection runs on Dispatchers.Default, never on the main thread.

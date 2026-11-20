@@ -6,18 +6,16 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.Rect
-import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
 import com.sharesafe.app.domain.MaskGeometry
+import com.sharesafe.app.domain.MaskPatterns
 import com.sharesafe.app.domain.MaskStyle
 import com.sharesafe.app.domain.model.Detection
 import com.sharesafe.app.domain.png.PngStreamInspector
@@ -220,7 +218,8 @@ class ImageStore @Inject constructor(
     data class Rendered(val file: File, val downscaled: Boolean)
 
     /**
-     * Paints solid masks (never blur) on a full-resolution copy and writes a PNG.
+     * Paints the masks in the chosen style on a full-resolution copy and writes a PNG. Every style
+     * replaces the pixels completely (never real blur or pixelation, see [MaskPainter]).
      * Re-encoding from pixels drops every EXIF field (GPS included); we then verify the PNG has no
      * metadata chunks and refuse to hand it over if it does (fail closed).
      */
@@ -231,7 +230,7 @@ class ImageStore @Inject constructor(
             val bmp = decoded.bitmap
             try {
                 val scale = 1f / decoded.toFullScale
-                paintMasks(Canvas(bmp), detections.filter { it.masked }, style, scale)
+                paintMasks(Canvas(bmp), bmp, detections.filter { it.masked }, style, scale)
                 val out = File(outDir, "sharesafe_${System.currentTimeMillis()}_${(0..999).random()}.png")
                 FileOutputStream(out).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 if (out.inputStream().use { PngStreamInspector.hasMetadata(it) }) {
@@ -243,39 +242,21 @@ class ImageStore @Inject constructor(
             }
         }
 
-    private fun paintMasks(canvas: Canvas, detections: List<Detection>, style: MaskStyle, scale: Float) {
-        val fill = Paint().apply {
-            isAntiAlias = false // hard edges: no half-transparent pixels that could leak strokes
-            this.style = Paint.Style.FILL
-            color = if (style == MaskStyle.BRAND) BRAND_COLOR else Color.BLACK
-        }
-        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
-        }
-        for (d in detections) {
-            for (q in d.quads) {
+    private fun paintMasks(canvas: Canvas, bmp: Bitmap, detections: List<Detection>, style: MaskStyle, scale: Float) {
+        // All colours are read before anything is painted, so masks never tint each other.
+        val needsSurround = style == MaskStyle.FROSTED || style == MaskStyle.ERASE
+        val specs = detections.flatMap { d ->
+            d.quads.map { q ->
                 val p = MaskGeometry.paddedQuad(q.scaled(scale))
-                val path = Path().apply {
-                    moveTo(p.tl.x, p.tl.y); lineTo(p.tr.x, p.tr.y); lineTo(p.br.x, p.br.y); lineTo(p.bl.x, p.bl.y); close()
-                }
-                canvas.drawPath(path, fill)
-                // Also fill the axis-aligned bounds of rotated quads: belt and braces against slivers.
-                val b = p.bounds
-                if (b.width > 0 && kotlin.math.abs(p.tl.y - p.tr.y) > 2f) {
-                    canvas.drawRect(b.left, b.top, b.right, b.bottom, fill)
-                }
-                if (style == MaskStyle.LABELLED) {
-                    val label = d.category.maskLabel
-                    text.textSize = (b.height * 0.55f).coerceIn(8f, 64f)
-                    if (text.measureText(label) < b.width * 0.92f) {
-                        val y = b.top + b.height / 2f - (text.descent() + text.ascent()) / 2f
-                        canvas.drawText(label, b.left + b.width / 2f, y, text)
-                    }
-                }
+                val surround = if (needsSurround) {
+                    MaskPatterns.surroundColor(p.bounds, bmp.width, bmp.height) { x, y -> bmp.getPixel(x, y) }
+                } else null
+                // Seeded from the position in full-size image pixels: the same pattern as the preview.
+                MaskSpec(p, d.category.maskLabel, MaskPatterns.seedFor(MaskGeometry.paddedQuad(q).bounds), surround)
             }
         }
+        val painter = MaskPainter()
+        specs.forEach { painter.paint(canvas, it, style) }
     }
 
     /** Saves an already-masked PNG to Pictures/ShareSafe. No permission needed on Android 10+. */
@@ -321,7 +302,4 @@ class ImageStore @Inject constructor(
         outDir.listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.delete() }
     }
 
-    companion object {
-        const val BRAND_COLOR = 0xFF0F5C4D.toInt()
-    }
 }

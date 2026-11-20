@@ -41,7 +41,8 @@ It finds addresses with its own rules instead of the downloaded model.
    Or open ShareSafe and tap *Choose screenshots* (up to 10 at once).
 2. **Watch it scan.** A line sweeps over the image while it is read on your phone. Then the black
    boxes land on every private detail it found.
-3. **Check the boxes.**
+3. **Check the boxes.** Tap the palette button to pick how they look: solid black, labelled,
+   safe mosaic, frosted, marker or erase (your default is in Settings).
    - Tap a box to hide or show it.
    - Use the chips at the top (*ID · 4*, *Name · 3*) to hide or show a whole kind at once.
    - Missed something? Switch to **Draw box** and drag over it. The box snaps to whole words.
@@ -72,8 +73,10 @@ receipt is usually shared to show them); turn them on in Settings if you want th
 
 - **Everything runs on the phone.** Images never leave it. No accounts, no analytics, no crash
   reporters.
-- **Solid masks, never blur.** Blurred text can sometimes be recovered. ShareSafe paints solid
-  boxes and re-encodes the image, so the covered pixels are gone.
+- **Masks that can't be undone.** Real blur and pixelation can be read back (tools like
+  Unredacter do it). Pick a style (solid black, labelled, safe mosaic, frosted, marker, or erase):
+  each one replaces the covered pixels completely. The mosaic and frosted looks are drawn from a
+  random pattern, never from the hidden text, and the image is re-encoded.
 - **Hidden photo data removed.** Every output is re-encoded and checked for EXIF, location and
   text metadata; if any were found, the image would not be shared.
 - **Originals are deleted** as soon as you share or leave. History (optional) keeps only the

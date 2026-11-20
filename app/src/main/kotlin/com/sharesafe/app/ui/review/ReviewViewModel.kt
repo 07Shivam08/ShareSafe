@@ -167,6 +167,10 @@ class ReviewViewModel @Inject constructor(
 
     // ---------- editing ----------
 
+    /** Hiding style for this share (preview and output); the default stays in Settings. */
+    fun setMaskStyle(style: com.sharesafe.app.domain.MaskStyle) =
+        _state.update { it.copy(settings = it.settings.copy(maskStyle = style)) }
+
     fun toggle(key: String, id: String) = updateDetections(key) { ds ->
         ds.map { if (it.id == id) it.copy(masked = !it.masked) else it }
     }

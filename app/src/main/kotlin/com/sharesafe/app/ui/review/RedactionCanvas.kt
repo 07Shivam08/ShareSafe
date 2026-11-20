@@ -36,7 +36,18 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import android.graphics.Bitmap
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import com.sharesafe.app.data.image.MaskPainter
+import com.sharesafe.app.data.image.MaskSpec
 import com.sharesafe.app.domain.ManualBox
+import com.sharesafe.app.domain.MaskPatterns
+import com.sharesafe.app.domain.MaskStyle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.sharesafe.app.domain.MaskGeometry
 import com.sharesafe.app.domain.model.Box
 import com.sharesafe.app.domain.model.Detection
@@ -84,6 +95,8 @@ fun RedactionCanvas(
     /** OCR word boxes (image pixels), for the snapped draw preview. */
     words: List<Box> = emptyList(),
     scanning: Boolean = false,
+    /** How hidden boxes look; drawn with the same [MaskPainter] as the shared image. */
+    maskStyle: MaskStyle = MaskStyle.BLACK,
     /** 0..1 landing progress per box, read in the draw phase; null = every box has landed. */
     stampProgress: ((Detection) -> Float)? = null,
     onTouch: () -> Unit = {},
@@ -103,6 +116,19 @@ fun RedactionCanvas(
     val glowPx = with(density) { 40f * this.density }
     // Status motion: composed only while scanning, so the loop stops by itself.
     val sweep = if (scanning && !reduced) rememberSweep() else null
+
+    // Frosted and Erase take the colour just outside each box. Read once from the preview (a
+    // GPU bitmap is copied to the CPU for that moment only), not again when boxes are toggled.
+    val needsSurround = maskStyle == MaskStyle.FROSTED || maskStyle == MaskStyle.ERASE
+    val geometryKey = remember(detections) { detections.map { it.id } }
+    val surround by produceState(emptyMap<String, Int>(), image, geometryKey, needsSurround, imageWidth) {
+        if (!needsSurround || image == null || imageWidth <= 0) {
+            value = emptyMap()
+            return@produceState
+        }
+        value = withContext(Dispatchers.Default) { surroundColors(image, imageWidth, detections) }
+    }
+    val painter = remember { MaskPainter() }
 
     // Feedback: a box fades between hidden (1) and shown (0) instead of snapping. One effect for
     // all boxes; a new box starts at its target, so results arriving start no animations at all.
@@ -128,14 +154,21 @@ fun RedactionCanvas(
         val center = Offset(boxW / 2f, boxH / 2f)
         // Same padded shape the renderer paints, so the preview matches the output. Built once per
         // layout and result set; the draw pass below only reads them.
-        val shapes = remember(detections, fit, fitOffset) {
+        val shapes = remember(detections, fit, fitOffset, surround) {
             detections.map { d ->
-                val parts = d.quads.map { raw ->
-                    val pts = MaskGeometry.paddedQuad(raw).points.map { Offset(fitOffset.x + it.x * fit, fitOffset.y + it.y * fit) }
+                val parts = d.quads.mapIndexed { j, raw ->
+                    val padded = MaskGeometry.paddedQuad(raw)
+                    val pts = padded.points.map { Offset(fitOffset.x + it.x * fit, fitOffset.y + it.y * fit) }
                     val path = Path().apply {
                         moveTo(pts[0].x, pts[0].y); for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y); close()
                     }
-                    path to Offset(pts.sumOf { it.x.toDouble() }.toFloat() / pts.size, pts.sumOf { it.y.toDouble() }.toFloat() / pts.size)
+                    val onScreen = Quad(Pt(pts[0].x, pts[0].y), Pt(pts[1].x, pts[1].y), Pt(pts[2].x, pts[2].y), Pt(pts[3].x, pts[3].y))
+                    MaskPart(
+                        path = path,
+                        pivot = Offset(pts.sumOf { it.x.toDouble() }.toFloat() / pts.size, pts.sumOf { it.y.toDouble() }.toFloat() / pts.size),
+                        // Same seed as the shared image: from the box's position in image pixels.
+                        spec = MaskSpec(onScreen, d.category.maskLabel, MaskPatterns.seedFor(padded.bounds), surround["${d.id}#$j"]),
+                    )
                 }
                 MaskShape(d, d.category.color(), parts)
             }
@@ -284,11 +317,22 @@ fun RedactionCanvas(
                     val appear = (p * 2f).coerceAtMost(1f)
                     val hidden = levels[d.id]?.value ?: if (d.masked) 1f else 0f
                     val c = shape.color
-                    for ((path, pivot) in shape.parts) {
-                        scale(s, pivot) {
+                    for (part in shape.parts) {
+                        val path = part.path
+                        scale(s, part.pivot) {
                             if (hidden > 0f) {
-                                drawPath(path, Color.Black.copy(alpha = 0.92f * hidden * appear))
-                                drawPath(path, c.copy(alpha = hidden * appear), style = Stroke(width = w))
+                                val a = hidden * appear
+                                drawIntoCanvas { canvas ->
+                                    val nc = canvas.nativeCanvas
+                                    val b = part.spec.quad.bounds
+                                    val pad = b.height // room for the marker's rounded overhang
+                                    val save = if (a < 0.999f) {
+                                        nc.saveLayerAlpha(b.left - pad, b.top - pad, b.right + pad, b.bottom + pad, (a * 255).toInt())
+                                    } else nc.save()
+                                    painter.paint(nc, part.spec, maskStyle)
+                                    nc.restoreToCount(save)
+                                }
+                                drawPath(path, c.copy(alpha = a), style = Stroke(width = w))
                             }
                             if (hidden < 1f) {
                                 drawPath(path, c.copy(alpha = 0.12f * (1f - hidden) * appear))
@@ -325,8 +369,31 @@ fun RedactionCanvas(
     }
 }
 
-/** A box's screen-space paths (one per quad) with the point each lands around. */
-private class MaskShape(val detection: Detection, val color: Color, val parts: List<Pair<Path, Offset>>)
+/** A box's screen-space parts (one per quad). */
+private class MaskShape(val detection: Detection, val color: Color, val parts: List<MaskPart>)
+
+/** One quad on screen: its outline, the point it lands around, and what the painter needs. */
+private class MaskPart(val path: Path, val pivot: Offset, val spec: MaskSpec)
+
+/** The colour just outside every box, keyed "id#quad", read from the preview bitmap. */
+private fun surroundColors(image: ImageBitmap, imageWidth: Int, detections: List<Detection>): Map<String, Int> {
+    val src = image.asAndroidBitmap()
+    val px = if (src.config == Bitmap.Config.HARDWARE) src.copy(Bitmap.Config.ARGB_8888, false) else src
+    try {
+        val k = px.width / imageWidth.toFloat()
+        val out = HashMap<String, Int>()
+        for (d in detections) {
+            d.quads.forEachIndexed { j, q ->
+                val bounds = MaskGeometry.paddedQuad(q).bounds.scaled(k)
+                MaskPatterns.surroundColor(bounds, px.width, px.height) { x, y -> px.getPixel(x, y) }
+                    ?.let { out["${d.id}#$j"] = it }
+            }
+        }
+        return out
+    } finally {
+        if (px !== src) px.recycle()
+    }
+}
 
 private const val MAX_ZOOM = 6f
 private const val DOUBLE_TAP_ZOOM = 2.5f

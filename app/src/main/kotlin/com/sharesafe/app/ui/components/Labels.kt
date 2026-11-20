@@ -72,6 +72,10 @@ fun MaskStyle.labelRes(): Int = when (this) {
     MaskStyle.BLACK -> R.string.mask_style_black
     MaskStyle.BRAND -> R.string.mask_style_brand
     MaskStyle.LABELLED -> R.string.mask_style_labelled
+    MaskStyle.MOSAIC -> R.string.mask_style_mosaic
+    MaskStyle.FROSTED -> R.string.mask_style_frosted
+    MaskStyle.MARKER -> R.string.mask_style_marker
+    MaskStyle.ERASE -> R.string.mask_style_erase
 }
 
 @StringRes

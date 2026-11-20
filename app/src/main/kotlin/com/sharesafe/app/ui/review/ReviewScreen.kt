@@ -37,6 +37,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -117,6 +118,20 @@ import com.sharesafe.app.ui.components.RollingNumber
 import com.sharesafe.app.ui.components.StaggerTimeline
 import com.sharesafe.app.ui.components.SWEEP_HALF_MS
 import kotlinx.coroutines.delay
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.Role
+import com.sharesafe.app.data.image.MaskPainter
+import com.sharesafe.app.data.image.MaskSpec
+import com.sharesafe.app.domain.MaskStyle
+import com.sharesafe.app.domain.model.Box
 import com.sharesafe.app.ui.components.pressScale
 import com.sharesafe.app.ui.components.rememberPressScale
 import com.sharesafe.app.ui.components.toggle
@@ -145,6 +160,7 @@ fun ReviewScreen(
     var drawMode by rememberSaveable { mutableStateOf(false) }
     var zoomed by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf<Pair<String, Detection>?>(null) }
+    var stylePicker by remember { mutableStateOf(false) }
     val pager = rememberPagerState { state.items.size }
 
     val shareLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -193,6 +209,7 @@ fun ReviewScreen(
             // Grows by one each time an image finishes its stamp-in: the Share button answers it.
             readyPulse = state.items.count { it.stamped },
             onShare = vm::share,
+            onStyle = { stylePicker = true },
             onSave = {
                 if (android.os.Build.VERSION.SDK_INT < 29) storagePermission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
                 else vm.save()
@@ -225,6 +242,7 @@ fun ReviewScreen(
                 onLongPress = { details = item.key to it },
                 onZoomChanged = { zoomed = it },
                 onLanding = { n -> if (n == null) landing.remove(item.key) else landing[item.key] = n },
+                maskStyle = state.settings.maskStyle,
             )
         }
     }
@@ -317,6 +335,13 @@ fun ReviewScreen(
         }
     }
 
+    if (stylePicker) {
+        // Opens fully: all seven styles visible at once, none hidden below the fold.
+        ModalBottomSheet(onDismissRequest = { stylePicker = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            StylePicker(state.settings.maskStyle) { vm.setMaskStyle(it); stylePicker = false }
+        }
+    }
+
     details?.let { (key, det) ->
         val live = state.items.find { it.key == key }?.detections?.find { it.id == det.id } ?: det
         ModalBottomSheet(onDismissRequest = { details = null }) {
@@ -339,6 +364,7 @@ private fun ReviewPage(
     onZoomChanged: (Boolean) -> Unit,
     /** Masked boxes landed so far during the stamp-in; null when it is over. */
     onLanding: (Int?) -> Unit,
+    maskStyle: MaskStyle,
 ) {
     val bitmap by produceState<ImageBitmap?>(null, item.key, item.source, item.info) {
         value = vm.preview(item)?.asImageBitmap()
@@ -446,6 +472,7 @@ private fun ReviewPage(
                 modifier = Modifier.fillMaxSize().clip(AppShape.HeroInner),
                 words = item.words,
                 scanning = scanning,
+                maskStyle = maskStyle,
                 stampProgress = stampProgress,
                 // Any touch during the stamp-in jumps to its end.
                 onTouch = { if (stamping) scope.launch { clock.snapTo(end) } },
@@ -550,6 +577,7 @@ private fun ReviewControls(
     busyLabel: String?,
     onShare: () -> Unit,
     onSave: () -> Unit,
+    onStyle: () -> Unit,
     compact: Boolean = false,
     readyPulse: Int = 0,
 ) {
@@ -567,7 +595,8 @@ private fun ReviewControls(
     }
     Column {
         if (!compact) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+            SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
                 SegmentedButton(
                     selected = !drawMode, onClick = { onDrawMode(false) },
                     shape = SegmentedButtonDefaults.itemShape(0, 2),
@@ -579,6 +608,11 @@ private fun ReviewControls(
                     icon = { Icon(AppIcons.Edit, null, Modifier.size(18.dp)) },
                     label = { Text(stringResource(R.string.review_mode_draw), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
+            }
+            Spacer(Modifier.width(8.dp))
+            FilledTonalIconButton(onClick = onStyle, modifier = Modifier.size(48.dp)) {
+                Icon(AppIcons.Style, stringResource(R.string.cd_mask_style))
+            }
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -610,6 +644,10 @@ private fun ReviewControls(
                 FilledTonalIconToggleButton(checked = drawMode, onCheckedChange = onDrawMode, modifier = Modifier.size(side)) {
                     Icon(AppIcons.Edit, stringResource(R.string.cd_draw_box))
                 }
+                Spacer(Modifier.width(8.dp))
+                FilledTonalIconButton(onClick = onStyle, modifier = Modifier.size(side)) {
+                    Icon(AppIcons.Style, stringResource(R.string.cd_mask_style))
+                }
             }
             Spacer(Modifier.width(if (compact) 8.dp else 12.dp))
             Button(
@@ -631,6 +669,58 @@ private fun ReviewControls(
                 Text(stringResource(R.string.review_share_safely), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+    }
+}
+
+/** The hiding styles, each with a small live sample drawn by the same painter as the output. */
+@Composable
+private fun StylePicker(current: MaskStyle, onPick: (MaskStyle) -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 32.dp),
+    ) {
+        Text(stringResource(R.string.review_style_title), style = MaterialTheme.typography.headlineSmall)
+        Text(
+            stringResource(R.string.review_style_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+        )
+        MaskStyle.entries.forEach { m ->
+            val selected = m == current
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .selectable(selected = selected, role = Role.RadioButton, onClick = { onPick(m) })
+                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MaskSwatch(m, Modifier.size(width = 72.dp, height = 32.dp))
+                Spacer(Modifier.width(16.dp))
+                Text(stringResource(m.labelRes()), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                RadioButton(selected = selected, onClick = null)
+            }
+        }
+    }
+}
+
+/** A tiny line of "text" with its middle hidden in [style]. */
+@Composable
+private fun MaskSwatch(style: MaskStyle, modifier: Modifier = Modifier) {
+    val painter = remember { MaskPainter() }
+    val bg = MaterialTheme.colorScheme.surfaceContainerLowest
+    val line = MaterialTheme.colorScheme.outlineVariant
+    val edge = MaterialTheme.colorScheme.outlineVariant
+    Canvas(modifier.clip(MaterialTheme.shapes.small)) {
+        drawRect(bg)
+        val y = size.height / 2f
+        val t = size.height * 0.12f
+        drawLine(line, Offset(size.width * 0.08f, y), Offset(size.width * 0.2f, y), strokeWidth = t, cap = StrokeCap.Round)
+        drawLine(line, Offset(size.width * 0.8f, y), Offset(size.width * 0.92f, y), strokeWidth = t, cap = StrokeCap.Round)
+        val q = Box(size.width * 0.27f, size.height * 0.26f, size.width * 0.73f, size.height * 0.74f).toQuad()
+        drawIntoCanvas { painter.paint(it.nativeCanvas, MaskSpec(q, "ID", seed = 7, surround = bg.toArgb()), style) }
+        drawRect(edge, style = Stroke(width = 1.dp.toPx()))
     }
 }
 
